@@ -1,4 +1,5 @@
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_gpu.h>
 #include <SDL3/SDL_main.h>
 
 struct Vertex {
@@ -12,7 +13,13 @@ static Vertex vertices[] {
     {0.5f, -0.5f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f}
 };
 
-int main() {
+struct UniformBuffer {
+    float time;
+};
+
+static UniformBuffer timeUniform{};
+
+int main(int argc, char** argv) {
     // SDL initialization
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         SDL_Log("Failed to initialize SDL: %s", SDL_GetError());
@@ -98,7 +105,7 @@ int main() {
     fragmentInfo.num_samplers = 0;
     fragmentInfo.num_storage_buffers = 0;
     fragmentInfo.num_storage_textures = 0;
-    fragmentInfo.num_uniform_buffers = 0;
+    fragmentInfo.num_uniform_buffers = 1;
 
     SDL_GPUShader* fragmentShader = SDL_CreateGPUShader(device, &fragmentInfo);
 
@@ -254,6 +261,9 @@ int main() {
             bufferBindings[0].offset = 0;
 
             SDL_BindGPUVertexBuffers(renderPass, 0, bufferBindings, 1);
+
+            timeUniform.time = SDL_GetTicksNS() / 1e9f;
+            SDL_PushGPUFragmentUniformData(cmdbuf, 0, &timeUniform, sizeof(UniformBuffer));
 
             SDL_DrawGPUPrimitives(renderPass, 3, 1, 0, 0);
 

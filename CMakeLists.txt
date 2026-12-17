@@ -5,17 +5,8 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(SDL3 REQUIRED CONFIG REQUIRED COMPONENTS SDL3-shared)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
-add_executable(mipper
-    src/main.cpp
-)
-
-target_include_directories(mipper PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-    /usr/local/include
-)
-
-target_link_libraries(mipper PRIVATE
-    SDL3::SDL3
-)
+add_subdirectory(thirdparty)
+add_subdirectory(src)
