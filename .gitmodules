@@ -1,3 +1,6 @@
 [submodule "thirdparty/SDL"]
 	path = thirdparty/SDL
 	url = https://github.com/libsdl-org/SDL
+[submodule "thirdparty/SDL_shadercross"]
+	path = thirdparty/SDL_shadercross
+	url = https://github.com/libsdl-org/SDL_shadercross.git

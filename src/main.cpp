@@ -1,6 +1,11 @@
+#include "SDL3/SDL_events.h"
+#include "SDL3/SDL_keycode.h"
+#include "SDL3/SDL_stdinc.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_gpu.h>
 #include <SDL3/SDL_main.h>
+#include <SDL3_shadercross/SDL_shadercross.h>
+#include <cstddef>
 
 struct Vertex {
     float x, y, z;
@@ -34,19 +39,19 @@ int main(int argc, char** argv) {
     SDL_SetAppMetadata("Mipmap Game", "0.0.0", "com.barchitect.mipmapgame");
 
     window = SDL_CreateWindow("Window", 800, 600, 0);
-    if (window == NULL) {
+    if (window == nullptr) {
         SDL_Log("Couldn't create window: %s", SDL_GetError());
         return -1;
     }
 
     device = SDL_CreateGPUDevice(
-        SDL_GPU_SHADERFORMAT_SPIRV,
+        SDL_ShaderCross_GetSPIRVShaderFormats(),
         true,
-        NULL
+        nullptr
     );
 
     // SDL error checking
-    if (device == NULL) {
+    if (device == nullptr) {
         SDL_Log("Could not create GPU device");
         return -1;
     }
@@ -62,58 +67,79 @@ int main(int argc, char** argv) {
     size_t vertexCodeSize;
     void* vertexCode = SDL_LoadFile("resources/shaders/vertex.spv", &vertexCodeSize);
 
-    if (vertexCode == NULL) {
+    if (vertexCode == nullptr) {
         SDL_Log("Vertex shader file failed to load: %s", SDL_GetError());
         return -1;
     }
 
-    SDL_GPUShaderCreateInfo vertexInfo{};
-    vertexInfo.code = (Uint8*)vertexCode;
-    vertexInfo.code_size = vertexCodeSize;
+    // Vertex shader info
+    SDL_ShaderCross_SPIRV_Info vertexInfo{};
+    vertexInfo.bytecode = (Uint8*)vertexCode;
+    vertexInfo.bytecode_size = vertexCodeSize;
     vertexInfo.entrypoint = "main";
-    vertexInfo.format = SDL_GPU_SHADERFORMAT_SPIRV;
-    vertexInfo.stage = SDL_GPU_SHADERSTAGE_VERTEX;
-    vertexInfo.num_samplers = 0;
-    vertexInfo.num_storage_buffers = 0;
-    vertexInfo.num_storage_textures = 0;
-    vertexInfo.num_uniform_buffers = 0;
+    vertexInfo.shader_stage = SDL_SHADERCROSS_SHADERSTAGE_VERTEX;
 
-    SDL_GPUShader* vertexShader = SDL_CreateGPUShader(device, &vertexInfo);
+    SDL_ShaderCross_GraphicsShaderMetadata* vertexMetadata = SDL_ShaderCross_ReflectGraphicsSPIRV(
+        (Uint8*)vertexCode,
+        vertexCodeSize,
+        0
+    );
 
-    if (vertexShader == NULL) {
+    if (vertexMetadata == nullptr) {
+        SDL_Log("Failed to reflect vertex shader SPIRV: %s", SDL_GetError());
+        return -1;
+    }
+
+    SDL_GPUShader* vertexShader = SDL_ShaderCross_CompileGraphicsShaderFromSPIRV(
+        device,
+        &vertexInfo,
+        &vertexMetadata->resource_info,
+        0
+    );
+
+    if (vertexShader == nullptr) {
         SDL_Log("Vertex shader failed to compile: %s", SDL_GetError());
         return -1;
     }
 
+    SDL_free(vertexMetadata);
     SDL_free(vertexCode);
 
     // And here is fragment shader
     size_t fragmentCodeSize;
     void* fragmentCode = SDL_LoadFile("resources/shaders/fragment.spv", &fragmentCodeSize);
 
-    if (fragmentCode == NULL) {
+    if (fragmentCode == nullptr) {
         SDL_Log("Fragment shader file failed to load: %s", SDL_GetError());
         return -1;
     }
 
-    SDL_GPUShaderCreateInfo fragmentInfo{};
-    fragmentInfo.code = (Uint8*)fragmentCode;
-    fragmentInfo.code_size = fragmentCodeSize;
+    // frag shader info
+    SDL_ShaderCross_SPIRV_Info fragmentInfo{};
+    fragmentInfo.bytecode = (Uint8*)fragmentCode;
+    fragmentInfo.bytecode_size = fragmentCodeSize;
     fragmentInfo.entrypoint = "main";
-    fragmentInfo.format = SDL_GPU_SHADERFORMAT_SPIRV;
-    fragmentInfo.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
-    fragmentInfo.num_samplers = 0;
-    fragmentInfo.num_storage_buffers = 0;
-    fragmentInfo.num_storage_textures = 0;
-    fragmentInfo.num_uniform_buffers = 1;
+    fragmentInfo.shader_stage = SDL_SHADERCROSS_SHADERSTAGE_FRAGMENT;
 
-    SDL_GPUShader* fragmentShader = SDL_CreateGPUShader(device, &fragmentInfo);
+    SDL_ShaderCross_GraphicsShaderMetadata* fragmentMetadata = SDL_ShaderCross_ReflectGraphicsSPIRV(
+        (Uint8*)fragmentCode,
+        fragmentCodeSize,
+        0
+    );
 
-    if (fragmentShader == NULL) {
+    SDL_GPUShader* fragmentShader = SDL_ShaderCross_CompileGraphicsShaderFromSPIRV(
+        device,
+        &fragmentInfo,
+        &fragmentMetadata->resource_info,
+        0
+    );
+
+    if (fragmentShader == nullptr) {
         SDL_Log("Fragment shader failed to compile: %s", SDL_GetError());
         return -1;
     }
 
+    SDL_free(fragmentMetadata);
     SDL_free(fragmentCode);
 
     // Pipeline info stuff
@@ -169,7 +195,7 @@ int main(int argc, char** argv) {
     // Create pipeline finally
     SDL_GPUGraphicsPipeline* graphicsPipeline = SDL_CreateGPUGraphicsPipeline(device, &pipelineInfo);
 
-    if (graphicsPipeline == NULL) {
+    if (graphicsPipeline == nullptr) {
         SDL_Log("Failed to create graphics pipeline: %s", SDL_GetError());
         return -1;
     }
@@ -230,10 +256,17 @@ int main(int argc, char** argv) {
             if (event.type == SDL_EVENT_QUIT) {
                 running = false;
             }
+            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+                switch (event.key.key) {
+                    case SDLK_ESCAPE:
+                        running = false;
+                        break;
+                }
+            }
         }
 
         SDL_GPUCommandBuffer* cmdbuf = SDL_AcquireGPUCommandBuffer(device);
-        if (cmdbuf == NULL) {
+        if (cmdbuf == nullptr) {
             SDL_Log("Could not acquire GPU Command Buffer: %s", SDL_GetError());
             return -1;
         }
@@ -245,14 +278,14 @@ int main(int argc, char** argv) {
             return -1;
         }
 
-        if (swapchainTexture != NULL) {
+        if (swapchainTexture != nullptr) {
             SDL_GPUColorTargetInfo colorTargetInfo = { 0 };
             colorTargetInfo.texture = swapchainTexture;
             colorTargetInfo.clear_color = SDL_FColor{ 0.3f, 0.4f, 0.5f, 1.0f };
             colorTargetInfo.load_op = SDL_GPU_LOADOP_CLEAR;
             colorTargetInfo.store_op = SDL_GPU_STOREOP_STORE;
 
-            SDL_GPURenderPass* renderPass = SDL_BeginGPURenderPass(cmdbuf, &colorTargetInfo, 1, NULL);
+            SDL_GPURenderPass* renderPass = SDL_BeginGPURenderPass(cmdbuf, &colorTargetInfo, 1, nullptr);
 
             SDL_BindGPUGraphicsPipeline(renderPass, graphicsPipeline);
 

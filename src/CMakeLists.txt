@@ -20,11 +20,3 @@ if(DEFINED APP_RPATH)
         INSTALL_RPATH "${APP_RPATH}"
     )
 endif()
-
-if(MINGW)
-    target_link_options(${PROJECT_NAME} PRIVATE
-        -static-libgcc
-        -static-libstdc++
-        -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic
-    )
-endif()
