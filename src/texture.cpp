@@ -4,7 +4,7 @@
 
 Texture::Texture(const std::string &path) {
     // Load bmp texture
-    SDL_Surface* loadedSurface = SDL_LoadBMP(path.c_str());
+    SDL_Surface* loadedSurface = SDL_LoadPNG(path.c_str());
     if (!loadedSurface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
         ID = 0;
@@ -51,6 +51,10 @@ Texture::Texture(const std::string &path) {
     glGenerateMipmap(GL_TEXTURE_2D);
 
     SDL_DestroySurface(formattedSurface);
+}
+
+Texture::Texture(Texture&& other) noexcept : ID(other.ID) {
+    other.ID = 0;
 }
 
 void Texture::destroy() {
