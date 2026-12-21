@@ -1,0 +1,31 @@
+#ifndef COLLISIONS_H
+#define COLLISIONS_H
+
+#include "SDL3/SDL_stdinc.h"
+#include <vector>
+
+enum CollisionFlags : Uint8 {
+    COLLIDE_NONE = 0,
+    COLLIDE_TOP = 1,
+    COLLIDE_BOTTOM = 2,
+    COLLIDE_LEFT = 4,
+    COLLIDE_RIGHT = 8
+};
+
+struct Box {
+    float x, y, w, h;
+};
+
+class CollisionMap {
+public:
+    Uint8 collideX(Box& collider, float vx) const;
+    Uint8 collideY(Box& collider, float vy) const;
+
+    void addCollider(float x, float y, float w, float h);
+    void addCollider(const Box &b);
+private:
+    std::vector<Box> boxes;
+    bool overlaps(const Box& a, const Box& b) const;
+};
+
+#endif

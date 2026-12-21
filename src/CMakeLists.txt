@@ -2,6 +2,7 @@ add_executable(${PROJECT_NAME}
     main.cpp
     shader.cpp
     texture.cpp
+    collisions.cpp
     gl.c
 )
 

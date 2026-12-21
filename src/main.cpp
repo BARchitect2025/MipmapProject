@@ -2,7 +2,7 @@
 #include <vector>
 
 #include "SDL3/SDL_events.h"
-#include "SDL3/SDL_filesystem.h"
+#include "SDL3/SDL_keycode.h"
 #include "SDL3/SDL_video.h"
 #include "SDL3/SDL.h"
 #include "SDL3/SDL_main.h"
@@ -11,18 +11,26 @@
 
 #include "shader.h"
 #include "texture.h"
+#include "collisions.h"
 
 struct Vertex {
     GLfloat x, y, u, v;
 };
 
-void draw_quad(
+struct Player {
+    Box collider;
+
+    float vx, vy;
+};
+
+void drawQuad(
     GLuint tex_id,
     float x, float y,
     float w, float h,
     float u, float v,
     float tex_width,
     float tex_height,
+    float aspect_ratio,
     std::unordered_map<GLuint, std::vector<Vertex>> &vertices,
     std::unordered_map<GLuint, std::vector<GLuint>> &indices
 );
@@ -84,39 +92,11 @@ int main() {
     GLint texture_loc = shader_uniforms["u_Texture"];
     GLint aspect_loc = shader_uniforms["u_AspectRatio"];
 
+    // Use shader and set texture uniform (it will be the same forever)
     basic_shader.use();
     basic_shader.setInt(texture_loc, 0);
 
-    // GLfloat vertices[] = {
-    //     // x, y, u, v
-    //     // Quad 1
-    //     0.2f, 0.2f, 1.0f, 1.0f,
-    //     0.2f, 0.0f, 1.0f, 0.0f,
-    //     0.0f, 0.0f, 0.0f, 0.0f,
-    //     0.0f, 0.2f, 0.0f, 1.0f,
-    //     // Quad 2
-    //     -0.2f, -0.2f, 1.0f, 1.0f,
-    //     -0.2f, 0.0f, 1.0f, 0.0f,
-    //     0.0f, 0.0f, 0.0f, 0.0f,
-    //     0.0f, -0.2f, 0.0f, 1.0f,
-    //     // Quad 3
-    //     -0.2f, 0.4f, 1.0f, 1.0f,
-    //     -0.2f, 0.2f, 1.0f, 0.0f,
-    //     0.0f, 0.2f, 0.0f, 0.0f,
-    //     0.0f, 0.4f, 0.0f, 1.0f
-    // };
-    // GLuint indices[] = {
-    //     // Quad 1
-    //     0, 1, 3,
-    //     1, 2, 3,
-    //     // Quad 2
-    //     4, 5, 7,
-    //     5, 6, 7,
-    //     // Quad 3
-    //     8, 9, 11,
-    //     9, 10, 11
-    // };
-
+    // Vertices per texture, and their indices
     std::unordered_map<GLuint, std::vector<Vertex>> vertexBatches;
     std::unordered_map<GLuint, std::vector<GLuint>> indices;
     int drawn_this_frame = 0;
@@ -149,10 +129,45 @@ int main() {
     
     glBindVertexArray(0);
 
+    // Player variable and movement states
+    Player player = {
+        .collider{
+            0.0f,
+            0.5f,
+            0.2f,
+            0.2f
+        },
+        .vx = 0.0f,
+        .vy = 0.0f
+    };
+    float vel_y = 0.0f;
+    bool jump_pressed = false;
+    bool moving_down = false;
+    bool moving_right = false;
+    bool moving_left = false;
+
+    CollisionMap collision_map;
+    collision_map.addCollider({0.0f, 0.0f, 0.6f, 0.2f});
+
     bool running = true;
+
+    double last_frame = ((double)SDL_GetTicks()) / 1000.0;
+    double second_ago = last_frame;
 
     SDL_Event event;
     while (running) {
+        const double now = ((double)SDL_GetTicks()) / 1000.0;
+        double delta = now - last_frame;
+        last_frame = now;
+
+        if (now - second_ago > 5.0) {
+            SDL_Log("Player x: %f", player.collider.x);
+            SDL_Log("Player y: %f", player.collider.y);
+            SDL_Log("Player vx: %f", player.vx);
+            SDL_Log("Player vy: %f", player.vy);
+            second_ago = now;
+        }
+
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) {
                 running = false;
@@ -161,10 +176,86 @@ int main() {
                 height = event.window.data2;
                 aspect_ratio = (float)width / (float)height;
                 glViewport(0, 0, width, height);
+            } else if (event.type == SDL_EVENT_KEY_DOWN) {
+                switch (event.key.key) {
+                    case SDLK_SPACE:
+                        jump_pressed = true;
+                        break;
+                    case SDLK_A:
+                        moving_left = true;
+                        break;
+                    case SDLK_S:
+                        moving_down = true;
+                        break;
+                    case SDLK_D:
+                        moving_right = true;
+                        break;
+                    case SDLK_ESCAPE:
+                        running = false;
+                }
+            } else if (event.type == SDL_EVENT_KEY_UP) {
+                switch (event.key.key) {
+                    case SDLK_SPACE:
+                        jump_pressed = false;
+                        break;
+                    case SDLK_A:
+                        moving_left = false;
+                        break;
+                    case SDLK_S:
+                        moving_down = false;
+                        break;
+                    case SDLK_D:
+                        moving_right = false;
+                        break;
+                }
             }
         }
 
-        const double now = ((double)SDL_GetTicks()) / 1000.0;
+        if (moving_right) {
+            player.vx = 1.0f;
+        }
+        
+        if (moving_left) {
+            player.vx = -1.0f;
+        }
+
+        if (!moving_left && !moving_right) {
+            player.vx = 0.0f;
+        }
+
+        Uint8 collision_flags = COLLIDE_NONE;
+        player.collider.x += player.vx * delta;
+
+        collision_flags |= collision_map.collideX(player.collider, player.vx);
+
+        if (collision_flags & (COLLIDE_LEFT | COLLIDE_RIGHT)) {
+            player.vx = 0.0f;
+        }
+
+        player.collider.y += player.vy * delta;
+        collision_flags |= collision_map.collideY(player.collider, player.vy);
+
+        // Jump velocity was calculated by jump vel = gravity * time to peak of jump
+        // Gravity being (2 * jump height) / time to peak ** 2
+        // Jump height is 2.5 * the player height, or 0.5
+        // The time to hte peak of the jump should be 0.35 seconds,
+        // And we come out with gravity = about 8.16
+        // So jump velocity should be about 2.85
+
+        if (collision_flags & COLLIDE_BOTTOM) {
+            // A little downward velocity so collision registers it is colliding
+            player.vy = -0.05f;
+
+            if (jump_pressed) {
+                player.vy = 2.85f;
+            }
+        } else {
+            player.vy -= 8.16f * delta;
+        }
+        
+        if ((collision_flags & COLLIDE_TOP) && player.vy > 0.0f) {
+            player.vy = 0.0f;
+        }
 
         // Reset batch draw buffers
         for (int i = 0; i < textures.size(); i++) {
@@ -173,8 +264,11 @@ int main() {
         }
         drawn_this_frame = 0;
 
-        draw_quad(0, 0.0f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertexBatches, indices);
-        draw_quad(1, 0.2f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertexBatches, indices);
+        drawQuad(0, 0.0f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, aspect_ratio, vertexBatches, indices);
+
+        drawQuad(0, 0.0f - player.collider.x, 0.0f - player.collider.y, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, aspect_ratio, vertexBatches, indices);
+        drawQuad(0, 0.4f - player.collider.x, 0.0f - player.collider.y, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, aspect_ratio, vertexBatches, indices);
+        drawQuad(1, 0.2f - player.collider.x, 0.0f - player.collider.y, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, aspect_ratio, vertexBatches, indices);
 
         glClearColor(0.2f,0.3f,0.3f,1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
@@ -210,8 +304,9 @@ int main() {
     glDeleteBuffers(1, &EBO);
 
     basic_shader.destroy();
-    textures[0].destroy();
-    textures[1].destroy();
+    for (int i = 0; i < textures.size(); i++) {
+        textures[i].destroy();
+    }
 
     SDL_GL_DestroyContext(context);
     SDL_DestroyWindow(window);
@@ -220,16 +315,21 @@ int main() {
     return 0;
 }
 
-void draw_quad(
+void drawQuad(
     GLuint tex_id,
     float x, float y,
     float w, float h,
     float u, float v,
     float tex_width,
     float tex_height,
+    float aspect_ratio,
     std::unordered_map<GLuint, std::vector<Vertex>> &vertexBatches,
     std::unordered_map<GLuint, std::vector<GLuint>> &indices
 ) {
+    if (x > aspect_ratio || x + w < -aspect_ratio || y > 1.0f || y + h < -1.0f) {
+        return;
+    }
+
     GLuint base_vertex = static_cast<GLuint>(vertexBatches[tex_id].size());
 
     vertexBatches[tex_id].push_back({x, y, u, v});
@@ -237,10 +337,10 @@ void draw_quad(
     vertexBatches[tex_id].push_back({x + w, y + h, u + tex_width, v + tex_height});
     vertexBatches[tex_id].push_back({x, y + h, u, v + tex_height});
 
-    indices[tex_id].push_back(base_vertex * 4);
-    indices[tex_id].push_back(1 + base_vertex * 4);
-    indices[tex_id].push_back(3 + base_vertex * 4);
-    indices[tex_id].push_back(1 + base_vertex * 4);
-    indices[tex_id].push_back(2 + base_vertex * 4);
-    indices[tex_id].push_back(3 + base_vertex * 4);
+    indices[tex_id].push_back(base_vertex);
+    indices[tex_id].push_back(1 + base_vertex);
+    indices[tex_id].push_back(3 + base_vertex);
+    indices[tex_id].push_back(1 + base_vertex);
+    indices[tex_id].push_back(2 + base_vertex);
+    indices[tex_id].push_back(3 + base_vertex);
 }
