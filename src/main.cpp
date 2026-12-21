@@ -9,31 +9,16 @@
 
 #include "glad/gl.h"
 
+#include "glm/ext/vector_float2.hpp"
+
 #include "shader.h"
 #include "texture.h"
 #include "collisions.h"
+#include "player.h"
+#include "camera.h"
+#include "rendering.h"
 
-struct Vertex {
-    GLfloat x, y, u, v;
-};
-
-struct Player {
-    Box collider;
-
-    float vx, vy;
-};
-
-void drawQuad(
-    GLuint tex_id,
-    float x, float y,
-    float w, float h,
-    float u, float v,
-    float tex_width,
-    float tex_height,
-    float aspect_ratio,
-    std::unordered_map<GLuint, std::vector<Vertex>> &vertices,
-    std::unordered_map<GLuint, std::vector<GLuint>> &indices
-);
+float aspect_ratio;
 
 int main() {
     SDL_SetAppMetadata("Mipmap Game", "0.0.0", "com.barchitect.mipmapgame");
@@ -50,7 +35,7 @@ int main() {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
 
     int width = 800, height = 600;
-    float aspect_ratio = (float)width / (float)height;
+    aspect_ratio = (float)width / (float)height;
 
     // Make the window with prepared OpenGL version stuff
     SDL_Window* window = SDL_CreateWindow("MipmapGame", width, height, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
@@ -97,7 +82,7 @@ int main() {
     basic_shader.setInt(texture_loc, 0);
 
     // Vertices per texture, and their indices
-    std::unordered_map<GLuint, std::vector<Vertex>> vertexBatches;
+    std::unordered_map<GLuint, std::vector<Vertex>> vertex_batches;
     std::unordered_map<GLuint, std::vector<GLuint>> indices;
     int drawn_this_frame = 0;
 
@@ -137,14 +122,21 @@ int main() {
             0.2f,
             0.2f
         },
-        .vx = 0.0f,
-        .vy = 0.0f
+        .velocity = glm::vec2(0.0f, 0.0f)
     };
     float vel_y = 0.0f;
     bool jump_pressed = false;
+    bool jumped = false;
     bool moving_down = false;
     bool moving_right = false;
     bool moving_left = false;
+
+    double fell_off_time = 0.0f;
+    bool grounded_last_frame = false;
+
+    Camera camera = {
+        .pos = glm::vec2(player.collider.x, player.collider.y)
+    };
 
     CollisionMap collision_map;
     collision_map.addCollider({0.0f, 0.0f, 0.6f, 0.2f});
@@ -160,11 +152,13 @@ int main() {
         double delta = now - last_frame;
         last_frame = now;
 
+        delta = std::min(delta, 0.05);
+
         if (now - second_ago > 5.0) {
             SDL_Log("Player x: %f", player.collider.x);
             SDL_Log("Player y: %f", player.collider.y);
-            SDL_Log("Player vx: %f", player.vx);
-            SDL_Log("Player vy: %f", player.vy);
+            SDL_Log("Player vx: %f", player.velocity.x);
+            SDL_Log("Player vy: %f", player.velocity.y);
             second_ago = now;
         }
 
@@ -212,28 +206,28 @@ int main() {
         }
 
         if (moving_right) {
-            player.vx = 1.0f;
+            player.velocity.x = 1.0f;
         }
         
         if (moving_left) {
-            player.vx = -1.0f;
+            player.velocity.x = -1.0f;
         }
 
         if (!moving_left && !moving_right) {
-            player.vx = 0.0f;
+            player.velocity.x = 0.0f;
         }
 
         Uint8 collision_flags = COLLIDE_NONE;
-        player.collider.x += player.vx * delta;
+        player.collider.x += player.velocity.x * delta;
 
-        collision_flags |= collision_map.collideX(player.collider, player.vx);
+        collision_flags |= collision_map.collideX(player.collider, player.velocity);
 
         if (collision_flags & (COLLIDE_LEFT | COLLIDE_RIGHT)) {
-            player.vx = 0.0f;
+            player.velocity.x = 0.0f;
         }
 
-        player.collider.y += player.vy * delta;
-        collision_flags |= collision_map.collideY(player.collider, player.vy);
+        player.collider.y += player.velocity.y * delta;
+        collision_flags |= collision_map.collideY(player.collider, player.velocity);
 
         // Jump velocity was calculated by jump vel = gravity * time to peak of jump
         // Gravity being (2 * jump height) / time to peak ** 2
@@ -242,33 +236,48 @@ int main() {
         // And we come out with gravity = about 8.16
         // So jump velocity should be about 2.85
 
+        bool collide_bottom = false;
+
         if (collision_flags & COLLIDE_BOTTOM) {
             // A little downward velocity so collision registers it is colliding
-            player.vy = -0.05f;
+            player.velocity.y = -0.05f;
 
-            if (jump_pressed) {
-                player.vy = 2.85f;
-            }
+            collide_bottom = true;
+
+            grounded_last_frame = true;
+
+            jumped = false;
         } else {
-            player.vy -= 8.16f * delta;
+            player.velocity.y -= 8.16f * delta;
+            if (grounded_last_frame) {
+                fell_off_time = now;
+            }
+            grounded_last_frame = false;
         }
         
-        if ((collision_flags & COLLIDE_TOP) && player.vy > 0.0f) {
-            player.vy = 0.0f;
+        if ((collision_flags & COLLIDE_TOP) && player.velocity.y > 0.0f) {
+            player.velocity.y = 0.0f;
         }
+
+        if (!jumped && ((collide_bottom || (!grounded_last_frame && now - fell_off_time <= 0.1f)) && jump_pressed)) {
+            jumped = true;
+            player.velocity.y = 2.85f;
+        }
+
+        camera.update(player, delta);
 
         // Reset batch draw buffers
         for (int i = 0; i < textures.size(); i++) {
-            vertexBatches[i].clear();
+            vertex_batches[i].clear();
             indices[i].clear();
         }
         drawn_this_frame = 0;
 
-        drawQuad(0, 0.0f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, aspect_ratio, vertexBatches, indices);
+        drawQuad(0, player.collider.x, player.collider.y, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
 
-        drawQuad(0, 0.0f - player.collider.x, 0.0f - player.collider.y, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, aspect_ratio, vertexBatches, indices);
-        drawQuad(0, 0.4f - player.collider.x, 0.0f - player.collider.y, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, aspect_ratio, vertexBatches, indices);
-        drawQuad(1, 0.2f - player.collider.x, 0.0f - player.collider.y, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, aspect_ratio, vertexBatches, indices);
+        drawQuad(0, 0.0f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
+        drawQuad(0, 0.4f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
+        drawQuad(1, 0.2f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
 
         glClearColor(0.2f,0.3f,0.3f,1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
@@ -285,7 +294,7 @@ int main() {
                 
                 // Upload vertex data
                 glBindBuffer(GL_ARRAY_BUFFER, VBO);
-                glBufferSubData(GL_ARRAY_BUFFER, 0, vertexBatches[i].size() * sizeof(Vertex), vertexBatches[i].data());
+                glBufferSubData(GL_ARRAY_BUFFER, 0, vertex_batches[i].size() * sizeof(Vertex), vertex_batches[i].data());
 
                 // Upload index data
                 glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, indices[i].size() * sizeof(GLuint), indices[i].data());
@@ -313,34 +322,4 @@ int main() {
     SDL_Quit();
 
     return 0;
-}
-
-void drawQuad(
-    GLuint tex_id,
-    float x, float y,
-    float w, float h,
-    float u, float v,
-    float tex_width,
-    float tex_height,
-    float aspect_ratio,
-    std::unordered_map<GLuint, std::vector<Vertex>> &vertexBatches,
-    std::unordered_map<GLuint, std::vector<GLuint>> &indices
-) {
-    if (x > aspect_ratio || x + w < -aspect_ratio || y > 1.0f || y + h < -1.0f) {
-        return;
-    }
-
-    GLuint base_vertex = static_cast<GLuint>(vertexBatches[tex_id].size());
-
-    vertexBatches[tex_id].push_back({x, y, u, v});
-    vertexBatches[tex_id].push_back({x + w, y, u + tex_width, v});
-    vertexBatches[tex_id].push_back({x + w, y + h, u + tex_width, v + tex_height});
-    vertexBatches[tex_id].push_back({x, y + h, u, v + tex_height});
-
-    indices[tex_id].push_back(base_vertex);
-    indices[tex_id].push_back(1 + base_vertex);
-    indices[tex_id].push_back(3 + base_vertex);
-    indices[tex_id].push_back(1 + base_vertex);
-    indices[tex_id].push_back(2 + base_vertex);
-    indices[tex_id].push_back(3 + base_vertex);
 }

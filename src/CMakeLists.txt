@@ -1,9 +1,11 @@
 add_executable(${PROJECT_NAME}
     main.cpp
+    gl.c
     shader.cpp
     texture.cpp
     collisions.cpp
-    gl.c
+    rendering.cpp
+    camera.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE

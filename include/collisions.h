@@ -2,6 +2,7 @@
 #define COLLISIONS_H
 
 #include "SDL3/SDL_stdinc.h"
+#include "glm/ext/vector_float2.hpp"
 #include <vector>
 
 enum CollisionFlags : Uint8 {
@@ -18,8 +19,8 @@ struct Box {
 
 class CollisionMap {
 public:
-    Uint8 collideX(Box& collider, float vx) const;
-    Uint8 collideY(Box& collider, float vy) const;
+    Uint8 collideX(Box& collider, glm::vec2 &vel) const;
+    Uint8 collideY(Box& collider, glm::vec2 &vel) const;
 
     void addCollider(float x, float y, float w, float h);
     void addCollider(const Box &b);

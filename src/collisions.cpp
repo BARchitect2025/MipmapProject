@@ -1,5 +1,6 @@
 #include "collisions.h"
 #include "SDL3/SDL_stdinc.h"
+#include "glm/ext/vector_float2.hpp"
 
 bool CollisionMap::overlaps(const Box &a, const Box &b) const {
     return (a.x < b.x + b.w &&
@@ -9,15 +10,15 @@ bool CollisionMap::overlaps(const Box &a, const Box &b) const {
         );
 }
 
-Uint8 CollisionMap::collideX(Box &collider, float vx) const {
+Uint8 CollisionMap::collideX(Box &collider, glm::vec2 &vel) const {
     Uint8 flags = COLLIDE_NONE;
 
     for (const Box& b : boxes) {
         if (overlaps(collider, b)) {
-            if (vx > 0.0f) {
+            if (vel.x > 0.0f) {
                 collider.x = b.x - collider.w;
                 flags |= COLLIDE_RIGHT;
-            } else if (vx < 0.0f) {
+            } else if (vel.x < 0.0f) {
                 collider.x = b.x + b.w;
                 flags |= COLLIDE_LEFT;
             }
@@ -26,15 +27,15 @@ Uint8 CollisionMap::collideX(Box &collider, float vx) const {
     return flags;
 }
 
-Uint8 CollisionMap::collideY(Box &collider, float vy) const {
+Uint8 CollisionMap::collideY(Box &collider, glm::vec2 &vel) const {
     Uint8 flags = COLLIDE_NONE;
 
     for (const Box& b : boxes) {
         if (overlaps(collider, b)) {
-            if (vy > 0.0f) {
+            if (vel.y > 0.0f) {
                 collider.y = b.y - collider.h;
                 flags |= COLLIDE_TOP;
-            } else if (vy < 0.0f) {
+            } else if (vel.y < 0.0f) {
                 collider.y = b.y + b.h;
                 flags |= COLLIDE_BOTTOM;
             }
