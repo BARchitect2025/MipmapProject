@@ -51,3 +51,11 @@ void CollisionMap::addCollider(const Box &b) {
 void CollisionMap::addCollider(float x, float y, float w, float h) {
     boxes.push_back({x, y, w, h});
 }
+
+bool collidePoint(const Box &b, glm::vec2 point) {
+    return (point.x >= b.x && point.x <= b.x + b.w && point.y >= b.y && point.y <= b.y + b.h);
+}
+
+bool collidePoint(const Box &b, float x, float y) {
+    return (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+}

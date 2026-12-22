@@ -29,4 +29,7 @@ private:
     bool overlaps(const Box& a, const Box& b) const;
 };
 
+bool collidePoint(const Box &b, float x, float y);
+bool collidePoint(const Box &b, glm::vec2 point);
+
 #endif

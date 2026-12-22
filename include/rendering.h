@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "glm/ext/vector_float2.hpp"
+#include "glm/ext/vector_float3.hpp"
 
 #include "glad/gl.h"
 
@@ -12,6 +13,7 @@
 
 struct Vertex {
     GLfloat x, y, u, v;
+    GLubyte r, g, b;
 };
 
 void drawQuad(
@@ -21,9 +23,10 @@ void drawQuad(
     float u, float v,
     float tex_width,
     float tex_height,
+    GLubyte r, GLubyte g, GLubyte b,
     std::unordered_map<GLuint, std::vector<Vertex>> &vertexBatches,
     std::unordered_map<GLuint, std::vector<GLuint>> &indices,
-    const Camera &cam
+    const Camera &cam = {glm::vec2(0.0f, 0.0f)}
 );
 
 void drawQuad(
@@ -32,9 +35,10 @@ void drawQuad(
     glm::vec2 extent,
     glm::vec2 tex_coords,
     glm::vec2 tex_extent,
+    GLubyte r, GLubyte g, GLubyte b,
     std::unordered_map<GLuint, std::vector<Vertex>> &vertexBatches,
     std::unordered_map<GLuint, std::vector<GLuint>> &indices,
-    const Camera &cam
+    const Camera &cam = {glm::vec2(0.0f, 0.0f)}
 );
 
 #endif

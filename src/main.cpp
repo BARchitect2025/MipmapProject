@@ -69,6 +69,10 @@ int main(int argc, char* argv[]) {
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     std::vector<Texture> textures;
+
+    GLubyte white[] = {255, 255, 255, 255};
+    textures.emplace_back(white, 1, 1);
+
     textures.emplace_back("resources/textures/placeholder1.png");
     textures.emplace_back("resources/textures/placeholder2.png");
 
@@ -110,6 +114,10 @@ int main(int argc, char* argv[]) {
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, u));
     glEnableVertexAttribArray(1);
 
+    // Set tje pointer for location 2 for color (this makes it possible to do untextured rectangles)
+    glVertexAttribPointer(2, 3, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vertex), (void*)offsetof(Vertex, r));
+    glEnableVertexAttribArray(2);
+
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     
     glBindVertexArray(0);
@@ -129,9 +137,10 @@ int main(int argc, char* argv[]) {
     bool jump_held = false;
     bool jumped = false;
     bool double_jumped = false;
-    bool moving_down = false;
     bool moving_right = false;
     bool moving_left = false;
+
+    bool left_clicked = false;
 
     double fell_off_time = 0.0f;
     bool grounded_last_frame = false;
@@ -148,6 +157,10 @@ int main(int argc, char* argv[]) {
     collision_map.addCollider({-1.0f, 0.6f, 0.2f, 0.6f});
 
     bool running = true;
+    bool main_menu = true;
+    bool pause_menu = false;
+
+    glm::vec2 mouse_pos_normalized = glm::vec2(0.0f);
 
     double last_frame = ((double)SDL_GetTicks()) / 1000.0;
     double second_ago = last_frame;
@@ -185,14 +198,12 @@ int main(int argc, char* argv[]) {
                     case SDLK_A:
                         moving_left = true;
                         break;
-                    case SDLK_S:
-                        moving_down = true;
-                        break;
                     case SDLK_D:
                         moving_right = true;
                         break;
                     case SDLK_ESCAPE:
-                        running = false;
+                        pause_menu = (!main_menu && !pause_menu);
+                        break;
                 }
             } else if (event.type == SDL_EVENT_KEY_UP) {
                 switch (event.key.key) {
@@ -204,123 +215,137 @@ int main(int argc, char* argv[]) {
                     case SDLK_A:
                         moving_left = false;
                         break;
-                    case SDLK_S:
-                        moving_down = false;
-                        break;
                     case SDLK_D:
                         moving_right = false;
                         break;
                 }
+            } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
+                mouse_pos_normalized.x = ((event.motion.x / ((double)width / 2.0)) - 1.0) * aspect_ratio;
+                mouse_pos_normalized.y = 1.0 - (event.motion.y / ((double)height / 2.0));
+            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                left_clicked = (event.button.button == SDL_BUTTON_LEFT);
+            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+                left_clicked = (event.button.button == SDL_BUTTON_LEFT);
             }
         }
 
-        if (moving_right) {
-            player.velocity.x = 1.0f;
-        }
-        
-        if (moving_left) {
-            player.velocity.x = -1.0f;
-        }
+        if (!main_menu) {
+            if (!pause_menu) {
+                if (moving_right) {
+                    player.velocity.x = 1.0f;
+                }
+                
+                if (moving_left) {
+                    player.velocity.x = -1.0f;
+                }
 
-        if (!moving_left && !moving_right) {
-            float dir = (player.velocity.x > 0.0f) ? 1.0f: -1.0f;
+                if (!moving_left && !moving_right) {
+                    float dir = (player.velocity.x > 0.0f) ? 1.0f: -1.0f;
+                    
+                    if (SDL_fabsf(player.velocity.x) < 0.05f) {
+                        player.velocity.x = 0.0f;
+                    } else {
+                        player.velocity.x -= 5.0f * delta * dir;
+                    }
+                }
+
+                Uint8 collision_flags = COLLIDE_NONE;
+                player.collider.x += player.velocity.x * delta;
+
+                collision_flags |= collision_map.collideX(player.collider, player.velocity);
+
+                if (collision_flags & (COLLIDE_LEFT | COLLIDE_RIGHT)) {
+                    player.velocity.x = 0.0f;
+                }
+
+                player.collider.y += player.velocity.y * delta;
+                collision_flags |= collision_map.collideY(player.collider, player.velocity);
+
+                // Jump velocity was calculated by jump vel = gravity * time to peak of jump
+                // Gravity being (2 * jump height) / time to peak ** 2
+                // Jump height is 2.5 * the player height, or 0.5
+                // The time to hte peak of the jump should be 0.35 seconds,
+                // And we come out with gravity = about 8.16
+                // So jump velocity should be about 2.85
+
+                bool collide_bottom = false;
+
+                if (collision_flags & COLLIDE_BOTTOM) {
+                    // A little downward velocity so collision registers it is colliding
+                    player.velocity.y = -0.05f;
+
+                    collide_bottom = true;
+
+                    grounded_last_frame = true;
+
+                    jumped = false;
+                    double_jumped = false;
+                } else {
+                    player.velocity.y -= 8.16f * delta;
+
+                    if (grounded_last_frame && !jumped) {
+                        fell_off_time = now;
+                    }
+                    grounded_last_frame = false;
+                }
+                
+                if ((collision_flags & COLLIDE_TOP) && player.velocity.y > 0.0f) {
+                    player.velocity.y = 0.0f;
+                }
+
+                bool can_jump = !jumped && (collide_bottom || (now - fell_off_time < 0.1f));
+                bool can_double_jump = !can_jump && !double_jumped;
+
+                if ((jump_pressed && !jump_held) && (can_jump || can_double_jump)) {
+                    if (can_jump)  {
+                        jumped = true;
+                    } else {
+                        double_jumped = true;
+                    }
+                    player.velocity.y = 2.85f;
+
+                    jump_held = true;
+                }
+
+                camera.update(player, delta);
+            }
+
+            // Reset batch draw buffers
+            for (int i = 0; i < textures.size(); i++) {
+                vertex_batches[i].clear();
+                indices[i].clear();
+            }
+            drawn_this_frame = 0;
+
+            // Player
+            drawQuad(1, player.collider.x, player.collider.y, player.collider.w, player.collider.h, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+
+            // Terrain
+            drawQuad(2, -1.0f, 1.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+            drawQuad(1, -1.0f, 0.8f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+            drawQuad(2, -1.0f, 0.6f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+
+            drawQuad(1, -0.8f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+            drawQuad(2, -0.6f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+            drawQuad(1, -0.4f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+
+            drawQuad(2, -0.2f, 0.2f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+
+            drawQuad(1, 0.0f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+            drawQuad(2, 0.2f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+            drawQuad(1, 0.4f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
             
-            if (SDL_fabsf(player.velocity.x) < 0.05f) {
-                player.velocity.x = 0.0f;
-            } else {
-                player.velocity.x -= 5.0f * delta * dir;
-            }
-        }
-
-        Uint8 collision_flags = COLLIDE_NONE;
-        player.collider.x += player.velocity.x * delta;
-
-        collision_flags |= collision_map.collideX(player.collider, player.velocity);
-
-        if (collision_flags & (COLLIDE_LEFT | COLLIDE_RIGHT)) {
-            player.velocity.x = 0.0f;
-        }
-
-        player.collider.y += player.velocity.y * delta;
-        collision_flags |= collision_map.collideY(player.collider, player.velocity);
-
-        // Jump velocity was calculated by jump vel = gravity * time to peak of jump
-        // Gravity being (2 * jump height) / time to peak ** 2
-        // Jump height is 2.5 * the player height, or 0.5
-        // The time to hte peak of the jump should be 0.35 seconds,
-        // And we come out with gravity = about 8.16
-        // So jump velocity should be about 2.85
-
-        bool collide_bottom = false;
-
-        if (collision_flags & COLLIDE_BOTTOM) {
-            // A little downward velocity so collision registers it is colliding
-            player.velocity.y = -0.05f;
-
-            collide_bottom = true;
-
-            grounded_last_frame = true;
-
-            jumped = false;
-            double_jumped = false;
+            drawQuad(2, 0.6f, 0.2f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+            drawQuad(1, 0.6f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+            drawQuad(2, 0.6f, 0.6f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+            drawQuad(1, 0.6f, 0.8f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
         } else {
-            player.velocity.y -= 8.16f * delta;
-
-            if (grounded_last_frame && !jumped) {
-                fell_off_time = now;
+            GLubyte color = (collidePoint({-0.4f, -0.1f, 0.8f, 0.2f}, mouse_pos_normalized)) ? 120: 180;
+            if (color == 120 && left_clicked) {
+                main_menu = false;
             }
-            grounded_last_frame = false;
+            drawQuad(0, -0.4f, -0.1f, 0.8f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, color, color, color, vertex_batches, indices);
         }
-        
-        if ((collision_flags & COLLIDE_TOP) && player.velocity.y > 0.0f) {
-            player.velocity.y = 0.0f;
-        }
-
-        bool can_jump = !jumped && (collide_bottom || (now - fell_off_time < 0.1f));
-        bool can_double_jump = !can_jump && !double_jumped;
-
-        if ((jump_pressed && !jump_held) && (can_jump || can_double_jump)) {
-            if (can_jump)  {
-                jumped = true;
-            } else {
-                double_jumped = true;
-            }
-            player.velocity.y = 2.85f;
-
-            jump_held = true;
-        }
-
-        camera.update(player, delta);
-
-        // Reset batch draw buffers
-        for (int i = 0; i < textures.size(); i++) {
-            vertex_batches[i].clear();
-            indices[i].clear();
-        }
-        drawn_this_frame = 0;
-
-        // Player
-        drawQuad(0, player.collider.x, player.collider.y, player.collider.w, player.collider.h, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
-
-        // Terrain
-        drawQuad(1, -1.0f, 1.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
-        drawQuad(0, -1.0f, 0.8f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
-        drawQuad(1, -1.0f, 0.6f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
-
-        drawQuad(0, -0.8f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
-        drawQuad(1, -0.6f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
-        drawQuad(0, -0.4f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
-
-        drawQuad(1, -0.2f, 0.2f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
-
-        drawQuad(0, 0.0f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
-        drawQuad(1, 0.2f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
-        drawQuad(0, 0.4f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
-        
-        drawQuad(1, 0.6f, 0.2f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
-        drawQuad(0, 0.6f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
-        drawQuad(1, 0.6f, 0.6f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
-        drawQuad(0, 0.6f, 0.8f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
 
         glClearColor(0.2f,0.3f,0.3f,1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
@@ -343,6 +368,7 @@ int main(int argc, char* argv[]) {
                 glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, indices[i].size() * sizeof(GLuint), indices[i].data());
 
                 // Draw the batched data
+                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
                 glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices[i].size()), GL_UNSIGNED_INT, 0);
             }
         }
