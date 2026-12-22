@@ -20,7 +20,7 @@
 
 float aspect_ratio;
 
-int main() {
+int main(int argc, char* argv[]) {
     SDL_SetAppMetadata("Mipmap Game", "0.0.0", "com.barchitect.mipmapgame");
 
     // Init SDL
@@ -94,13 +94,13 @@ int main() {
 
     glBindVertexArray(VAO);
 
-    // Prepare vertex buffer with room for 1024 vertices, which equates to 256 quads
+    // Prepare vertex buffer with room for 4096 vertices, which equates to 1024 quads
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, 4 * 256 * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, 4 * 1024 * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
 
-    // Prepare index buffer with room for 1536 ints, which is also 256 quads
+    // Prepare index buffer with room for 6144 ints, which is also 1024 quads
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, 6 * 256 * sizeof(GLuint), nullptr, GL_DYNAMIC_DRAW);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, 6 * 1024 * sizeof(GLuint), nullptr, GL_DYNAMIC_DRAW);
 
     // Set the pointer for layout(location = 0) so the vertex shader can take in the vec2 vertex data
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, x));
@@ -119,8 +119,8 @@ int main() {
         .collider{
             0.0f,
             0.5f,
-            0.2f,
-            0.2f
+            0.1f,
+            0.1f
         },
         .velocity = glm::vec2(0.0f, 0.0f)
     };
@@ -140,6 +140,10 @@ int main() {
 
     CollisionMap collision_map;
     collision_map.addCollider({0.0f, 0.0f, 0.6f, 0.2f});
+    collision_map.addCollider({0.6f, 0.2f, 0.2f, 0.8f});
+    collision_map.addCollider({-0.2f, 0.2f, 0.2f, 0.2f});
+    collision_map.addCollider({-0.8f, 0.4f, 0.6f, 0.2f});
+    collision_map.addCollider({-1.0f, 0.6f, 0.2f, 0.6f});
 
     bool running = true;
 
@@ -273,11 +277,28 @@ int main() {
         }
         drawn_this_frame = 0;
 
-        drawQuad(0, player.collider.x, player.collider.y, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
+        // Player
+        drawQuad(0, player.collider.x, player.collider.y, player.collider.w, player.collider.h, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
+
+        // Terrain
+        drawQuad(1, -1.0f, 1.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
+        drawQuad(0, -1.0f, 0.8f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
+        drawQuad(1, -1.0f, 0.6f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
+
+        drawQuad(0, -0.8f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
+        drawQuad(1, -0.6f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
+        drawQuad(0, -0.4f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
+
+        drawQuad(1, -0.2f, 0.2f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
 
         drawQuad(0, 0.0f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
-        drawQuad(0, 0.4f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
         drawQuad(1, 0.2f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
+        drawQuad(0, 0.4f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
+        
+        drawQuad(1, 0.6f, 0.2f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
+        drawQuad(0, 0.6f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
+        drawQuad(1, 0.6f, 0.6f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
+        drawQuad(0, 0.6f, 0.8f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, vertex_batches, indices, camera);
 
         glClearColor(0.2f,0.3f,0.3f,1.0f);
         glClear(GL_COLOR_BUFFER_BIT);

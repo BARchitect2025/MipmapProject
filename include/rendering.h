@@ -23,7 +23,7 @@ void drawQuad(
     float tex_height,
     std::unordered_map<GLuint, std::vector<Vertex>> &vertexBatches,
     std::unordered_map<GLuint, std::vector<GLuint>> &indices,
-    Camera &cam
+    const Camera &cam
 );
 
 void drawQuad(
@@ -34,7 +34,7 @@ void drawQuad(
     glm::vec2 tex_extent,
     std::unordered_map<GLuint, std::vector<Vertex>> &vertexBatches,
     std::unordered_map<GLuint, std::vector<GLuint>> &indices,
-    Camera &cam
+    const Camera &cam
 );
 
 #endif

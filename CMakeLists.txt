@@ -13,7 +13,5 @@ if(MINGW)
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static-libgcc -static-libstdc++")
 endif()
 
-set(SDLSHADERCROSS_DXC OFF CACHE BOOL "" FORCE)
-
 add_subdirectory(thirdparty)
 add_subdirectory(src)

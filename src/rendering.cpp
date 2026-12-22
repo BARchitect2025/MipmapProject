@@ -12,7 +12,7 @@ void drawQuad(
     float tex_height,
     std::unordered_map<GLuint, std::vector<Vertex>> &vertex_batches,
     std::unordered_map<GLuint, std::vector<GLuint>> &indices,
-    Camera &cam
+    const Camera &cam
 ) {
     x -= cam.pos.x;
     y -= cam.pos.y;
@@ -44,7 +44,7 @@ void drawQuad(
     glm::vec2 tex_extent,
     std::unordered_map<GLuint, std::vector<Vertex>> &vertexBatches,
     std::unordered_map<GLuint, std::vector<GLuint>> &indices,
-    Camera &cam
+    const Camera &cam
 ) {
     if (pos.x > aspect_ratio || pos.x + extent.x < -aspect_ratio || pos.y > 1.0f || pos.y + extent.y < -1.0f) {
         return;
