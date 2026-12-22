@@ -126,7 +126,9 @@ int main(int argc, char* argv[]) {
     };
     float vel_y = 0.0f;
     bool jump_pressed = false;
+    bool jump_held = false;
     bool jumped = false;
+    bool double_jumped = false;
     bool moving_down = false;
     bool moving_right = false;
     bool moving_left = false;
@@ -177,6 +179,7 @@ int main(int argc, char* argv[]) {
             } else if (event.type == SDL_EVENT_KEY_DOWN) {
                 switch (event.key.key) {
                     case SDLK_SPACE:
+                    case SDLK_W:
                         jump_pressed = true;
                         break;
                     case SDLK_A:
@@ -194,7 +197,9 @@ int main(int argc, char* argv[]) {
             } else if (event.type == SDL_EVENT_KEY_UP) {
                 switch (event.key.key) {
                     case SDLK_SPACE:
+                    case SDLK_W:
                         jump_pressed = false;
+                        jump_held = false;
                         break;
                     case SDLK_A:
                         moving_left = false;
@@ -218,7 +223,13 @@ int main(int argc, char* argv[]) {
         }
 
         if (!moving_left && !moving_right) {
-            player.velocity.x = 0.0f;
+            float dir = (player.velocity.x > 0.0f) ? 1.0f: -1.0f;
+            
+            if (SDL_fabsf(player.velocity.x) < 0.05f) {
+                player.velocity.x = 0.0f;
+            } else {
+                player.velocity.x -= 5.0f * delta * dir;
+            }
         }
 
         Uint8 collision_flags = COLLIDE_NONE;
@@ -251,9 +262,11 @@ int main(int argc, char* argv[]) {
             grounded_last_frame = true;
 
             jumped = false;
+            double_jumped = false;
         } else {
             player.velocity.y -= 8.16f * delta;
-            if (grounded_last_frame) {
+
+            if (grounded_last_frame && !jumped) {
                 fell_off_time = now;
             }
             grounded_last_frame = false;
@@ -263,9 +276,18 @@ int main(int argc, char* argv[]) {
             player.velocity.y = 0.0f;
         }
 
-        if (!jumped && ((collide_bottom || (!grounded_last_frame && now - fell_off_time <= 0.1f)) && jump_pressed)) {
-            jumped = true;
+        bool can_jump = !jumped && (collide_bottom || (now - fell_off_time < 0.1f));
+        bool can_double_jump = !can_jump && !double_jumped;
+
+        if ((jump_pressed && !jump_held) && (can_jump || can_double_jump)) {
+            if (can_jump)  {
+                jumped = true;
+            } else {
+                double_jumped = true;
+            }
             player.velocity.y = 2.85f;
+
+            jump_held = true;
         }
 
         camera.update(player, delta);
