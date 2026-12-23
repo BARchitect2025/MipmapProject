@@ -77,11 +77,24 @@ Texture::Texture(const GLubyte* data, GLuint width, GLuint height) {
     glGenerateMipmap(GL_TEXTURE_2D);
 }
 
-Texture::Texture(Texture&& other) noexcept : ID(other.ID) {
+Texture::Texture(Texture &&other) noexcept : ID(other.ID) {
     other.ID = 0;
 }
 
+Texture& Texture::operator=(Texture &&other) noexcept {
+    if (this != &other) {
+        this->destroy();
+        ID = other.ID;
+        other.ID = 0;
+    }
+    return *this;
+}
+
 void Texture::destroy() {
+    glDeleteTextures(1, &ID);
+}
+
+Texture::~Texture() {
     glDeleteTextures(1, &ID);
 }
 

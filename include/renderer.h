@@ -19,7 +19,7 @@ struct Rect {
     GLfloat x, y, w, h, u, v, tex_w, tex_h;
     GLubyte r, g, b;
 
-    GLuint tex_id;
+    GLuint tex_ID;
 };
 
 void drawQuad(

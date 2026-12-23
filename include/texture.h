@@ -11,7 +11,9 @@ public:
 
     Texture(const std::string &path);
     Texture(const GLubyte* data, GLuint width, GLuint height);
+
     void destroy();
+    ~Texture();
 
     Texture(const Texture&) = delete;
     Texture& operator=(const Texture&) = delete;

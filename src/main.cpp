@@ -18,6 +18,7 @@
 #include "camera.h"
 #include "renderer.h"
 #include "level.h"
+#include "font.h"
 
 #include "glaze/glaze.hpp"
 
@@ -78,6 +79,9 @@ int main(int argc, char* argv[]) {
 
     textures.emplace_back("resources/textures/placeholder1.png");
     textures.emplace_back("resources/textures/placeholder2.png");
+    textures.emplace_back("resources/fonts/pixelfont.png");
+
+    Font pixel_font("resources/fonts/pixelfont.json", 3);
 
     Shader basic_shader("resources/shaders/basic.vert", "resources/shaders/basic.frag");
     std::unordered_map<std::string, GLint> shader_uniforms = basic_shader.getUniformLocations({"u_Texture", "u_AspectRatio"});
@@ -104,13 +108,14 @@ int main(int argc, char* argv[]) {
 
     glBindVertexArray(VAO);
 
-    // Prepare vertex buffer with room for 4096 vertices, which equates to 1024 quads
+    // Prepare vertex buffer with room for 1024 vertices, which equates to 256 quads
+    GLsizei buffer_size = 256;
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, 4 * 1024 * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, 4 * buffer_size * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
 
-    // Prepare index buffer with room for 6144 ints, which is also 1024 quads
+    // Prepare index buffer with room for 1536 ints, which is also 256 quads
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, 6 * 1024 * sizeof(GLuint), nullptr, GL_DYNAMIC_DRAW);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, 6 * buffer_size * sizeof(GLuint), nullptr, GL_DYNAMIC_DRAW);
 
     // Set the pointer for layout(location = 0) so the vertex shader can take in the vec2 vertex data
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, x));
@@ -224,7 +229,7 @@ int main(int argc, char* argv[]) {
             } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                 left_clicked = (event.button.button == SDL_BUTTON_LEFT);
             } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
-                left_clicked = (event.button.button == SDL_BUTTON_LEFT);
+                left_clicked = !(event.button.button == SDL_BUTTON_LEFT);
             }
         }
 
@@ -328,6 +333,17 @@ int main(int argc, char* argv[]) {
                 main_menu = false;
             }
             drawQuad(0, -0.4f, -0.1f, 0.8f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, color, color, color, vertex_batches, indices);
+            pixel_font.drawText(
+                "Hello, World!",
+                glm::vec2(0.0f),
+                0,
+                20,
+                20,
+                80,
+                1.0f,
+                vertex_batches,
+                indices
+            );
         }
 
         glClearColor(0.2f,0.3f,0.3f,1.0f);
@@ -345,10 +361,22 @@ int main(int argc, char* argv[]) {
                 
                 // Upload vertex data
                 glBindBuffer(GL_ARRAY_BUFFER, VBO);
+
+                // Resize the buffer if any of the batches have more than 256 quads to draw
+                bool resize_buffer = vertex_batches[i].size() > buffer_size;
+
+                if (resize_buffer) {
+                    buffer_size = vertex_batches[i].size();
+                    glBufferData(GL_ARRAY_BUFFER, 4 * buffer_size * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
+                }
                 glBufferSubData(GL_ARRAY_BUFFER, 0, vertex_batches[i].size() * sizeof(Vertex), vertex_batches[i].data());
 
                 // Upload index data
                 glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+
+                if (resize_buffer) {
+                    glBufferData(GL_ELEMENT_ARRAY_BUFFER, 6 * buffer_size * sizeof(GLuint), nullptr, GL_DYNAMIC_DRAW);
+                }
                 glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, indices[i].size() * sizeof(GLuint), indices[i].data());
 
                 // Draw the batched data
@@ -363,11 +391,6 @@ int main(int argc, char* argv[]) {
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
     glDeleteBuffers(1, &EBO);
-
-    basic_shader.destroy();
-    for (int i = 0; i < textures.size(); i++) {
-        textures[i].destroy();
-    }
 
     SDL_GL_DestroyContext(context);
     SDL_DestroyWindow(window);

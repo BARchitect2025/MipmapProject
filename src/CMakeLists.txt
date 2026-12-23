@@ -7,6 +7,7 @@ add_executable(${PROJECT_NAME}
     renderer.cpp
     camera.cpp
     level.cpp
+    font.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE

@@ -67,7 +67,7 @@ Shader::Shader(const char* vertexPath, const char* fragmentPath) {
     glDeleteShader(fragment);
 }
 
-void Shader::destroy() {
+Shader::~Shader() {
     glDeleteProgram(ID);
 }
 

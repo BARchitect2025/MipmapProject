@@ -20,7 +20,7 @@ public:
     GLuint ID;
 
     Shader(const char* vertexPath, const char* fragmentPath);
-    void destroy();
+    ~Shader();
 
     void use() const;
 

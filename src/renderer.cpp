@@ -82,17 +82,17 @@ void drawQuad(
         return;
     }
 
-    GLuint base_vertex = static_cast<GLuint>(vertex_batches[r.tex_id].size());
+    GLuint base_vertex = static_cast<GLuint>(vertex_batches[r.tex_ID].size());
 
-    vertex_batches[r.tex_id].push_back({r.x, r.y, r.u, r.v, r.r, r.g, r.b});
-    vertex_batches[r.tex_id].push_back({r.x + r.w, r.y, r.u + r.tex_w, r.v, r.r, r.g, r.b});
-    vertex_batches[r.tex_id].push_back({r.x + r.w, r.y + r.h, r.u + r.tex_w, r.v + r.tex_h, r.r, r.g, r.b});
-    vertex_batches[r.tex_id].push_back({r.x, r.y + r.h, r.u, r.v + r.tex_h, r.r, r.g, r.b});
+    vertex_batches[r.tex_ID].push_back({r.x, r.y, r.u, r.v, r.r, r.g, r.b});
+    vertex_batches[r.tex_ID].push_back({r.x + r.w, r.y, r.u + r.tex_w, r.v, r.r, r.g, r.b});
+    vertex_batches[r.tex_ID].push_back({r.x + r.w, r.y + r.h, r.u + r.tex_w, r.v + r.tex_h, r.r, r.g, r.b});
+    vertex_batches[r.tex_ID].push_back({r.x, r.y + r.h, r.u, r.v + r.tex_h, r.r, r.g, r.b});
 
-    indices[r.tex_id].push_back(base_vertex);
-    indices[r.tex_id].push_back(1 + base_vertex);
-    indices[r.tex_id].push_back(3 + base_vertex);
-    indices[r.tex_id].push_back(1 + base_vertex);
-    indices[r.tex_id].push_back(2 + base_vertex);
-    indices[r.tex_id].push_back(3 + base_vertex);
+    indices[r.tex_ID].push_back(base_vertex);
+    indices[r.tex_ID].push_back(1 + base_vertex);
+    indices[r.tex_ID].push_back(3 + base_vertex);
+    indices[r.tex_ID].push_back(1 + base_vertex);
+    indices[r.tex_ID].push_back(2 + base_vertex);
+    indices[r.tex_ID].push_back(3 + base_vertex);
 }

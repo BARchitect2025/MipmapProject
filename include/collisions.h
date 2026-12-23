@@ -1,9 +1,10 @@
 #ifndef COLLISIONS_H
 #define COLLISIONS_H
 
+#include <vector>
+
 #include "SDL3/SDL_stdinc.h"
 #include "glm/ext/vector_float2.hpp"
-#include <vector>
 
 enum CollisionFlags : Uint8 {
     COLLIDE_NONE = 0,
