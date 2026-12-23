@@ -90,18 +90,6 @@ int main(int argc, char* argv[]) {
 
     std::string l1_name = "resources/levels/level1.json";
     Level level = loadLevel(l1_name);
-    SDL_Log("X: %f", level.draw_data[0].x);
-    SDL_Log("Y: %f", level.draw_data[0].y);
-    SDL_Log("W: %f", level.draw_data[0].w);
-    SDL_Log("H: %f", level.draw_data[0].h);
-    SDL_Log("U: %f", level.draw_data[0].u);
-    SDL_Log("V: %f", level.draw_data[0].v);
-    SDL_Log("T_W: %f", level.draw_data[0].tex_w);
-    SDL_Log("T_H: %f", level.draw_data[0].tex_h);
-    SDL_Log("R: %d", level.draw_data[0].r);
-    SDL_Log("G: %d", level.draw_data[0].g);
-    SDL_Log("B: %d", level.draw_data[0].b);
-    SDL_Log("Tex ID: %d", level.draw_data[0].tex_id);
 
     // Vertices per texture, and their indices
     std::unordered_map<GLuint, std::vector<Vertex>> vertex_batches;
