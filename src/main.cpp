@@ -360,10 +360,10 @@ int main(int argc, char* argv[]) {
                 glBufferSubData(GL_ARRAY_BUFFER, 0, vertex_batches[i].size() * sizeof(Vertex), vertex_batches[i].data());
 
                 // Upload index data
+                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
                 glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, indices[i].size() * sizeof(GLuint), indices[i].data());
 
                 // Draw the batched data
-                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
                 glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices[i].size()), GL_UNSIGNED_INT, 0);
             }
         }
