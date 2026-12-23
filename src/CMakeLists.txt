@@ -4,8 +4,9 @@ add_executable(${PROJECT_NAME}
     shader.cpp
     texture.cpp
     collisions.cpp
-    rendering.cpp
+    renderer.cpp
     camera.cpp
+    level.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE

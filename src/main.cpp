@@ -16,7 +16,10 @@
 #include "collisions.h"
 #include "player.h"
 #include "camera.h"
-#include "rendering.h"
+#include "renderer.h"
+#include "level.h"
+
+#include "glaze/glaze.hpp"
 
 float aspect_ratio;
 
@@ -85,6 +88,21 @@ int main(int argc, char* argv[]) {
     basic_shader.use();
     basic_shader.setInt(texture_loc, 0);
 
+    std::string l1_name = "resources/levels/level1.json";
+    Level level = loadLevel(l1_name);
+    SDL_Log("X: %f", level.draw_data[0].x);
+    SDL_Log("Y: %f", level.draw_data[0].y);
+    SDL_Log("W: %f", level.draw_data[0].w);
+    SDL_Log("H: %f", level.draw_data[0].h);
+    SDL_Log("U: %f", level.draw_data[0].u);
+    SDL_Log("V: %f", level.draw_data[0].v);
+    SDL_Log("T_W: %f", level.draw_data[0].tex_w);
+    SDL_Log("T_H: %f", level.draw_data[0].tex_h);
+    SDL_Log("R: %d", level.draw_data[0].r);
+    SDL_Log("G: %d", level.draw_data[0].g);
+    SDL_Log("B: %d", level.draw_data[0].b);
+    SDL_Log("Tex ID: %d", level.draw_data[0].tex_id);
+
     // Vertices per texture, and their indices
     std::unordered_map<GLuint, std::vector<Vertex>> vertex_batches;
     std::unordered_map<GLuint, std::vector<GLuint>> indices;
@@ -148,13 +166,6 @@ int main(int argc, char* argv[]) {
     Camera camera = {
         .pos = glm::vec2(player.collider.x, player.collider.y)
     };
-
-    CollisionMap collision_map;
-    collision_map.addCollider({0.0f, 0.0f, 0.6f, 0.2f});
-    collision_map.addCollider({0.6f, 0.2f, 0.2f, 0.8f});
-    collision_map.addCollider({-0.2f, 0.2f, 0.2f, 0.2f});
-    collision_map.addCollider({-0.8f, 0.4f, 0.6f, 0.2f});
-    collision_map.addCollider({-1.0f, 0.6f, 0.2f, 0.6f});
 
     bool running = true;
     bool main_menu = true;
@@ -252,14 +263,14 @@ int main(int argc, char* argv[]) {
                 Uint8 collision_flags = COLLIDE_NONE;
                 player.collider.x += player.velocity.x * delta;
 
-                collision_flags |= collision_map.collideX(player.collider, player.velocity);
+                collision_flags |= level.collision_map.collideX(player.collider, player.velocity);
 
                 if (collision_flags & (COLLIDE_LEFT | COLLIDE_RIGHT)) {
                     player.velocity.x = 0.0f;
                 }
 
                 player.collider.y += player.velocity.y * delta;
-                collision_flags |= collision_map.collideY(player.collider, player.velocity);
+                collision_flags |= level.collision_map.collideY(player.collider, player.velocity);
 
                 // Jump velocity was calculated by jump vel = gravity * time to peak of jump
                 // Gravity being (2 * jump height) / time to peak ** 2
@@ -320,25 +331,9 @@ int main(int argc, char* argv[]) {
             // Player
             drawQuad(1, player.collider.x, player.collider.y, player.collider.w, player.collider.h, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
 
-            // Terrain
-            drawQuad(2, -1.0f, 1.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
-            drawQuad(1, -1.0f, 0.8f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
-            drawQuad(2, -1.0f, 0.6f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
-
-            drawQuad(1, -0.8f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
-            drawQuad(2, -0.6f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
-            drawQuad(1, -0.4f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
-
-            drawQuad(2, -0.2f, 0.2f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
-
-            drawQuad(1, 0.0f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
-            drawQuad(2, 0.2f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
-            drawQuad(1, 0.4f, 0.0f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
-            
-            drawQuad(2, 0.6f, 0.2f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
-            drawQuad(1, 0.6f, 0.4f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
-            drawQuad(2, 0.6f, 0.6f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
-            drawQuad(1, 0.6f, 0.8f, 0.2f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+            for (const Rect &rect: level.draw_data) {
+                drawQuad(rect, vertex_batches, indices, camera);
+            }
         } else {
             GLubyte color = (collidePoint({-0.4f, -0.1f, 0.8f, 0.2f}, mouse_pos_normalized)) ? 120: 180;
             if (color == 120 && left_clicked) {

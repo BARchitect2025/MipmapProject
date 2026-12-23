@@ -1,4 +1,4 @@
-#include "rendering.h"
+#include "renderer.h"
 #include "camera.h"
 
 extern float aspect_ratio;
@@ -44,7 +44,7 @@ void drawQuad(
     glm::vec2 tex_coords,
     glm::vec2 tex_extent,
     GLubyte r, GLubyte g, GLubyte b,
-    std::unordered_map<GLuint, std::vector<Vertex>> &vertexBatches,
+    std::unordered_map<GLuint, std::vector<Vertex>> &vertex_batches,
     std::unordered_map<GLuint, std::vector<GLuint>> &indices,
     const Camera &cam
 ) {
@@ -54,12 +54,12 @@ void drawQuad(
         return;
     }
 
-    GLuint base_vertex = static_cast<GLuint>(vertexBatches[tex_id].size());
+    GLuint base_vertex = static_cast<GLuint>(vertex_batches[tex_id].size());
 
-    vertexBatches[tex_id].push_back({pos.x, pos.y, tex_coords.x, tex_coords.y, r, g, b});
-    vertexBatches[tex_id].push_back({pos.x + extent.x, pos.y, tex_coords.x + tex_extent.x, tex_coords.y, r, g, b});
-    vertexBatches[tex_id].push_back({pos.x + extent.x, pos.y + extent.y, tex_coords.x + tex_extent.x, tex_coords.y + tex_extent.y, r, g, b});
-    vertexBatches[tex_id].push_back({pos.x, pos.y + extent.y, tex_coords.x, tex_coords.y + tex_extent.y, r, g, b});
+    vertex_batches[tex_id].push_back({pos.x, pos.y, tex_coords.x, tex_coords.y, r, g, b});
+    vertex_batches[tex_id].push_back({pos.x + extent.x, pos.y, tex_coords.x + tex_extent.x, tex_coords.y, r, g, b});
+    vertex_batches[tex_id].push_back({pos.x + extent.x, pos.y + extent.y, tex_coords.x + tex_extent.x, tex_coords.y + tex_extent.y, r, g, b});
+    vertex_batches[tex_id].push_back({pos.x, pos.y + extent.y, tex_coords.x, tex_coords.y + tex_extent.y, r, g, b});
 
     indices[tex_id].push_back(base_vertex);
     indices[tex_id].push_back(1 + base_vertex);
@@ -67,4 +67,32 @@ void drawQuad(
     indices[tex_id].push_back(1 + base_vertex);
     indices[tex_id].push_back(2 + base_vertex);
     indices[tex_id].push_back(3 + base_vertex);
+}
+
+void drawQuad(
+    Rect r,
+    std::unordered_map<GLuint, std::vector<Vertex>> &vertex_batches,
+    std::unordered_map<GLuint, std::vector<GLuint>> &indices,
+    const Camera &cam
+) {
+    r.x -= cam.pos.x;
+    r.y -= cam.pos.y;
+
+    if (r.x > aspect_ratio || r.x + r.w < -aspect_ratio || r.y > 1.0f || r.y + r.h < -1.0f) {
+        return;
+    }
+
+    GLuint base_vertex = static_cast<GLuint>(vertex_batches[r.tex_id].size());
+
+    vertex_batches[r.tex_id].push_back({r.x, r.y, r.u, r.v, r.r, r.g, r.b});
+    vertex_batches[r.tex_id].push_back({r.x + r.w, r.y, r.u + r.tex_w, r.v, r.r, r.g, r.b});
+    vertex_batches[r.tex_id].push_back({r.x + r.w, r.y + r.h, r.u + r.tex_w, r.v + r.tex_h, r.r, r.g, r.b});
+    vertex_batches[r.tex_id].push_back({r.x, r.y + r.h, r.u, r.v + r.tex_h, r.r, r.g, r.b});
+
+    indices[r.tex_id].push_back(base_vertex);
+    indices[r.tex_id].push_back(1 + base_vertex);
+    indices[r.tex_id].push_back(3 + base_vertex);
+    indices[r.tex_id].push_back(1 + base_vertex);
+    indices[r.tex_id].push_back(2 + base_vertex);
+    indices[r.tex_id].push_back(3 + base_vertex);
 }

@@ -16,6 +16,13 @@ struct Vertex {
     GLubyte r, g, b;
 };
 
+struct Rect {
+    GLfloat x, y, w, h, u, v, tex_w, tex_h;
+    GLubyte r, g, b;
+
+    GLuint tex_id;
+};
+
 void drawQuad(
     GLuint tex_id,
     float x, float y,
@@ -24,7 +31,7 @@ void drawQuad(
     float tex_width,
     float tex_height,
     GLubyte r, GLubyte g, GLubyte b,
-    std::unordered_map<GLuint, std::vector<Vertex>> &vertexBatches,
+    std::unordered_map<GLuint, std::vector<Vertex>> &vertex_batches,
     std::unordered_map<GLuint, std::vector<GLuint>> &indices,
     const Camera &cam = {glm::vec2(0.0f, 0.0f)}
 );
@@ -36,7 +43,14 @@ void drawQuad(
     glm::vec2 tex_coords,
     glm::vec2 tex_extent,
     GLubyte r, GLubyte g, GLubyte b,
-    std::unordered_map<GLuint, std::vector<Vertex>> &vertexBatches,
+    std::unordered_map<GLuint, std::vector<Vertex>> &vertex_batches,
+    std::unordered_map<GLuint, std::vector<GLuint>> &indices,
+    const Camera &cam = {glm::vec2(0.0f, 0.0f)}
+);
+
+void drawQuad(
+    Rect r,
+    std::unordered_map<GLuint, std::vector<Vertex>> &vertex_batches,
     std::unordered_map<GLuint, std::vector<GLuint>> &indices,
     const Camera &cam = {glm::vec2(0.0f, 0.0f)}
 );
