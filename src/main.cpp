@@ -3,6 +3,7 @@
 
 #include "SDL3/SDL_events.h"
 #include "SDL3/SDL_keycode.h"
+#include "SDL3/SDL_stdinc.h"
 #include "SDL3/SDL_video.h"
 #include "SDL3/SDL.h"
 #include "SDL3/SDL_main.h"
@@ -72,34 +73,6 @@ int main(int argc, char* argv[]) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    std::vector<Texture> textures;
-
-    GLubyte white[] = {255, 255, 255, 255};
-    textures.emplace_back(white, 1, 1);
-
-    textures.emplace_back("resources/textures/placeholder1.png");
-    textures.emplace_back("resources/textures/placeholder2.png");
-    textures.emplace_back("resources/fonts/pixelfont.png");
-
-    Font pixel_font("resources/fonts/pixelfont.json", 3);
-
-    Shader basic_shader("resources/shaders/basic.vert", "resources/shaders/basic.frag");
-    std::unordered_map<std::string, GLint> shader_uniforms = basic_shader.getUniformLocations({"u_Texture", "u_AspectRatio"});
-    GLint texture_loc = shader_uniforms["u_Texture"];
-    GLint aspect_loc = shader_uniforms["u_AspectRatio"];
-
-    // Use shader and set texture uniform (it will be the same forever)
-    basic_shader.use();
-    basic_shader.setInt(texture_loc, 0);
-
-    std::string l1_name = "resources/levels/level1.json";
-    Level level = loadLevel(l1_name);
-
-    // Vertices per texture, and their indices
-    std::unordered_map<GLuint, std::vector<Vertex>> vertex_batches;
-    std::unordered_map<GLuint, std::vector<GLuint>> indices;
-    int drawn_this_frame = 0;
-
     // Vertex array, vertex buffer, element buffer
     GLuint VBO, VAO, EBO;
     glGenVertexArrays(1, &VAO);
@@ -133,185 +106,140 @@ int main(int argc, char* argv[]) {
     
     glBindVertexArray(0);
 
-    // Player variable and movement states
-    Player player = {
-        .collider{
-            0.0f,
-            0.5f,
-            0.1f,
-            0.1f
-        },
-        .velocity = glm::vec2(0.0f, 0.0f)
-    };
-    float vel_y = 0.0f;
-    bool jump_pressed = false;
-    bool jump_held = false;
-    bool jumped = false;
-    bool double_jumped = false;
-    bool moving_right = false;
-    bool moving_left = false;
+    // Enclosed it in a block to make segfault not happen when textures
+    // and shaders try to de-init themselves after opengl context is gone
+    {
+        std::vector<Texture> textures;
 
-    bool left_clicked = false;
+        GLubyte white[] = {255, 255, 255, 255};
 
-    double fell_off_time = 0.0f;
-    bool grounded_last_frame = false;
+        // For untextured quads
+        textures.emplace_back(white, 1, 1);
 
-    Camera camera = {
-        .pos = glm::vec2(player.collider.x, player.collider.y)
-    };
+        // For font
+        textures.emplace_back("resources/fonts/Pixel12x10.png");
 
-    bool running = true;
-    bool main_menu = true;
-    bool pause_menu = false;
+        textures.emplace_back("resources/textures/placeholder1.png");
+        textures.emplace_back("resources/textures/placeholder2.png");
 
-    glm::vec2 mouse_pos_normalized = glm::vec2(0.0f);
+        Font pixel_font("resources/fonts/Pixel12x10.json", 1);
 
-    double last_frame = ((double)SDL_GetTicks()) / 1000.0;
-    double second_ago = last_frame;
+        Shader basic_shader("resources/shaders/basic.vert", "resources/shaders/basic.frag");
+        std::unordered_map<std::string, GLint> shader_uniforms = basic_shader.getUniformLocations({"u_Texture", "u_AspectRatio"});
+        GLint texture_loc = shader_uniforms["u_Texture"];
+        GLint aspect_loc = shader_uniforms["u_AspectRatio"];
 
-    SDL_Event event;
-    while (running) {
-        const double now = ((double)SDL_GetTicks()) / 1000.0;
-        double delta = now - last_frame;
-        last_frame = now;
+        // Use shader and set texture uniform (it will be the same forever)
+        basic_shader.use();
+        basic_shader.setInt(texture_loc, 0);
 
-        delta = std::min(delta, 0.05);
+        std::string l1_name = "resources/levels/level1.json";
+        Level level = loadLevel(l1_name);
 
-        if (now - second_ago > 5.0) {
-            SDL_Log("Player x: %f", player.collider.x);
-            SDL_Log("Player y: %f", player.collider.y);
-            SDL_Log("Player vx: %f", player.velocity.x);
-            SDL_Log("Player vy: %f", player.velocity.y);
-            second_ago = now;
-        }
+        // Vertices per texture, and their indices
+        std::unordered_map<GLuint, std::vector<Vertex>> vertex_batches;
+        std::unordered_map<GLuint, std::vector<GLuint>> indices;
+        int drawn_this_frame = 0;
 
-        while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_EVENT_QUIT) {
-                running = false;
-            } else if (event.type == SDL_EVENT_WINDOW_RESIZED) {
-                width = event.window.data1;
-                height = event.window.data2;
-                aspect_ratio = (float)width / (float)height;
-                glViewport(0, 0, width, height);
-            } else if (event.type == SDL_EVENT_KEY_DOWN) {
-                switch (event.key.key) {
-                    case SDLK_SPACE:
-                    case SDLK_W:
-                        jump_pressed = true;
-                        break;
-                    case SDLK_A:
-                        moving_left = true;
-                        break;
-                    case SDLK_D:
-                        moving_right = true;
-                        break;
-                    case SDLK_ESCAPE:
-                        pause_menu = (!main_menu && !pause_menu);
-                        break;
-                }
-            } else if (event.type == SDL_EVENT_KEY_UP) {
-                switch (event.key.key) {
-                    case SDLK_SPACE:
-                    case SDLK_W:
-                        jump_pressed = false;
-                        jump_held = false;
-                        break;
-                    case SDLK_A:
-                        moving_left = false;
-                        break;
-                    case SDLK_D:
-                        moving_right = false;
-                        break;
-                }
-            } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
-                mouse_pos_normalized.x = ((event.motion.x / ((double)width / 2.0)) - 1.0) * aspect_ratio;
-                mouse_pos_normalized.y = 1.0 - (event.motion.y / ((double)height / 2.0));
-            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
-                left_clicked = (event.button.button == SDL_BUTTON_LEFT);
-            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
-                left_clicked = !(event.button.button == SDL_BUTTON_LEFT);
+        // Player variable and movement states
+        Player player = {
+            .collider{
+                -0.25f,
+                0.5f,
+                0.1f,
+                0.1f
+            },
+            .velocity = glm::vec2(0.0f, 0.0f)
+        };
+        bool jump_pressed = false;
+        bool jump_held = false;
+        double last_jump = 0.0f;
+
+        bool jumped = false;
+        bool double_jumped = false;
+        bool moving_right = false;
+        bool moving_left = false;
+
+        bool left_clicked = false;
+
+        double fell_off_time = 0.0f;
+        bool grounded_last_frame = false;
+
+        Camera camera = {
+            .pos = glm::vec2(player.collider.x, player.collider.y)
+        };
+
+        bool running = true;
+        bool main_menu = true;
+        bool pause_menu = false;
+
+        glm::vec2 mouse_pos_normalized = glm::vec2(0.0f);
+
+        double last_frame = ((double)SDL_GetTicks()) / 1000.0;
+        double second_ago = last_frame;
+
+        SDL_Event event;
+        while (running) {
+            const double now = ((double)SDL_GetTicks()) / 1000.0;
+            double delta = now - last_frame;
+            last_frame = now;
+
+            delta = std::min(delta, 0.05);
+
+            if (now - second_ago > 5.0) {
+                SDL_Log("Player x: %f", player.collider.x);
+                SDL_Log("Player y: %f", player.collider.y);
+                SDL_Log("Player vx: %f", player.velocity.x);
+                SDL_Log("Player vy: %f", player.velocity.y);
+                second_ago = now;
             }
-        }
 
-        if (!main_menu) {
-            if (!pause_menu) {
-                if (moving_right) {
-                    player.velocity.x = 1.0f;
-                }
-                
-                if (moving_left) {
-                    player.velocity.x = -1.0f;
-                }
-
-                if (!moving_left && !moving_right) {
-                    float dir = (player.velocity.x > 0.0f) ? 1.0f: -1.0f;
-                    
-                    if (SDL_fabsf(player.velocity.x) < 0.05f) {
-                        player.velocity.x = 0.0f;
-                    } else {
-                        player.velocity.x -= 5.0f * delta * dir;
+            while (SDL_PollEvent(&event)) {
+                if (event.type == SDL_EVENT_QUIT) {
+                    running = false;
+                } else if (event.type == SDL_EVENT_WINDOW_RESIZED) {
+                    width = event.window.data1;
+                    height = event.window.data2;
+                    aspect_ratio = (float)width / (float)height;
+                    glViewport(0, 0, width, height);
+                } else if (event.type == SDL_EVENT_KEY_DOWN) {
+                    switch (event.key.key) {
+                        case SDLK_SPACE:
+                        case SDLK_W:
+                            jump_pressed = true;
+                            break;
+                        case SDLK_A:
+                            moving_left = true;
+                            break;
+                        case SDLK_D:
+                            moving_right = true;
+                            break;
+                        case SDLK_ESCAPE:
+                            pause_menu = (!main_menu && !pause_menu);
+                            break;
                     }
-                }
-
-                Uint8 collision_flags = COLLIDE_NONE;
-                player.collider.x += player.velocity.x * delta;
-
-                collision_flags |= level.collision_map.collideX(player.collider, player.velocity);
-
-                if (collision_flags & (COLLIDE_LEFT | COLLIDE_RIGHT)) {
-                    player.velocity.x = 0.0f;
-                }
-
-                player.collider.y += player.velocity.y * delta;
-                collision_flags |= level.collision_map.collideY(player.collider, player.velocity);
-
-                // Jump velocity was calculated by jump vel = gravity * time to peak of jump
-                // Gravity being (2 * jump height) / time to peak ** 2
-                // Jump height is 2.5 * the player height, or 0.5
-                // The time to hte peak of the jump should be 0.35 seconds,
-                // And we come out with gravity = about 8.16
-                // So jump velocity should be about 2.85
-
-                bool collide_bottom = false;
-
-                if (collision_flags & COLLIDE_BOTTOM) {
-                    // A little downward velocity so collision registers it is colliding
-                    player.velocity.y = -0.05f;
-
-                    collide_bottom = true;
-
-                    grounded_last_frame = true;
-
-                    jumped = false;
-                    double_jumped = false;
-                } else {
-                    player.velocity.y -= 8.16f * delta;
-
-                    if (grounded_last_frame && !jumped) {
-                        fell_off_time = now;
+                } else if (event.type == SDL_EVENT_KEY_UP) {
+                    switch (event.key.key) {
+                        case SDLK_SPACE:
+                        case SDLK_W:
+                            jump_pressed = false;
+                            jump_held = false;
+                            break;
+                        case SDLK_A:
+                            moving_left = false;
+                            break;
+                        case SDLK_D:
+                            moving_right = false;
+                            break;
                     }
-                    grounded_last_frame = false;
+                } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
+                    mouse_pos_normalized.x = ((event.motion.x / ((double)width / 2.0)) - 1.0) * aspect_ratio;
+                    mouse_pos_normalized.y = 1.0 - (event.motion.y / ((double)height / 2.0));
+                } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                    left_clicked = (event.button.button == SDL_BUTTON_LEFT);
+                } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+                    left_clicked = !(event.button.button == SDL_BUTTON_LEFT);
                 }
-                
-                if ((collision_flags & COLLIDE_TOP) && player.velocity.y > 0.0f) {
-                    player.velocity.y = 0.0f;
-                }
-
-                bool can_jump = !jumped && (collide_bottom || (now - fell_off_time < 0.1f));
-                bool can_double_jump = !can_jump && !double_jumped;
-
-                if ((jump_pressed && !jump_held) && (can_jump || can_double_jump)) {
-                    if (can_jump)  {
-                        jumped = true;
-                    } else {
-                        double_jumped = true;
-                    }
-                    player.velocity.y = 2.85f;
-
-                    jump_held = true;
-                }
-
-                camera.update(player, delta);
             }
 
             // Reset batch draw buffers
@@ -321,71 +249,177 @@ int main(int argc, char* argv[]) {
             }
             drawn_this_frame = 0;
 
-            // Player
-            drawQuad(1, player.collider.x, player.collider.y, player.collider.w, player.collider.h, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+            if (!main_menu) {
+                if (!pause_menu) {
+                    float target_move_dir = 0.0f;
+                    if (moving_right) target_move_dir += 1.0f;
+                    if (moving_left) target_move_dir -= 1.0f;
 
-            for (const Rect &rect: level.draw_data) {
-                drawQuad(rect, vertex_batches, indices, camera);
-            }
-        } else {
-            GLubyte color = (collidePoint({-0.4f, -0.1f, 0.8f, 0.2f}, mouse_pos_normalized)) ? 120: 180;
-            if (color == 120 && left_clicked) {
-                main_menu = false;
-            }
-            drawQuad(0, -0.4f, -0.1f, 0.8f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, color, color, color, vertex_batches, indices);
-            pixel_font.drawText(
-                "Hello, World!",
-                glm::vec2(0.0f),
-                0,
-                20,
-                20,
-                80,
-                1.0f,
-                vertex_batches,
-                indices
-            );
-        }
+                    if (target_move_dir != 0.0f) {
+                        if ((target_move_dir > 0.0f && player.velocity.x < 1.0f) || (target_move_dir < 0.0f && player.velocity.x > -1.0f)) {
+                            player.velocity.x += target_move_dir;
 
-        glClearColor(0.2f,0.3f,0.3f,1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
+                            // Clamp movement speed
+                            if (target_move_dir > 0.0f && player.velocity.x > 1.0f) {
+                                player.velocity.x = 1.0f;
+                            } else if (target_move_dir < 0.0f && player.velocity.x < -1.0f) {
+                                player.velocity.x = -1.0f;
+                            }
+                        }
+                    }
 
-        basic_shader.use();
-        basic_shader.setFloat(aspect_loc, aspect_ratio);
+                    float dir = (player.velocity.x > 0.0f) ? 1.0f: -1.0f;
+                    
+                    if (SDL_fabsf(player.velocity.x) < 0.05f) {
+                        player.velocity.x = 0.0f;
+                    } else {
+                        player.velocity.x -= 5.0f * delta * dir;
+                    }
 
-        glBindVertexArray(VAO);
+                    if ((jumped && !double_jumped) && (jump_pressed && !jump_held) && now - last_jump < 0.2 && player.velocity.x != 0.0f) {
+                        player.velocity.x += (player.velocity.x > 0.0f) ? 3.0f: -3.0f;
+                    }
 
-        // Batch a draw call for every different texture
-        for (GLuint i = 0; i < textures.size(); i++) {
-            if (!indices[i].empty()) {
-                textures[i].bind(0);
-                
-                // Upload vertex data
-                glBindBuffer(GL_ARRAY_BUFFER, VBO);
+                    Uint8 collision_flags = COLLIDE_NONE;
+                    player.collider.x += player.velocity.x * delta;
 
-                // Resize the buffer if any of the batches have more than 256 quads to draw
-                bool resize_buffer = vertex_batches[i].size() > buffer_size;
+                    collision_flags |= level.collision_map.collideX(player.collider, player.velocity);
 
-                if (resize_buffer) {
-                    buffer_size = vertex_batches[i].size();
-                    glBufferData(GL_ARRAY_BUFFER, 4 * buffer_size * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
+                    if (collision_flags & (COLLIDE_LEFT | COLLIDE_RIGHT)) {
+                        player.velocity.x = 0.0f;
+                    }
+
+                    player.collider.y += player.velocity.y * delta;
+                    collision_flags |= level.collision_map.collideY(player.collider, player.velocity);
+
+                    // Jump velocity was calculated by jump vel = gravity * time to peak of jump
+                    // Gravity being (2 * jump height) / time to peak ** 2
+                    // Jump height is 2.5 * the player height, or 0.5
+                    // The time to hte peak of the jump should be 0.35 seconds,
+                    // And we come out with gravity = about 8.16
+                    // So jump velocity should be about 2.85
+
+                    bool collide_bottom = false;
+
+                    if (collision_flags & COLLIDE_BOTTOM) {
+                        // A little downward velocity so collision registers it is colliding
+                        player.velocity.y = -0.05f;
+
+                        collide_bottom = true;
+
+                        grounded_last_frame = true;
+
+                        jumped = false;
+                        double_jumped = false;
+                    } else {
+                        player.velocity.y -= 8.16f * delta;
+
+                        if (grounded_last_frame && !jumped) {
+                            fell_off_time = now;
+                        }
+                        grounded_last_frame = false;
+                    }
+                    
+                    if ((collision_flags & COLLIDE_TOP) && player.velocity.y > 0.0f) {
+                        player.velocity.y = 0.0f;
+                    }
+
+                    bool can_jump = !jumped && (collide_bottom || (now - fell_off_time < 0.1f));
+                    bool can_double_jump = !can_jump && !double_jumped;
+
+                    if ((jump_pressed && !jump_held) && (can_jump || can_double_jump)) {
+                        if (can_jump)  {
+                            jumped = true;
+                        } else {
+                            double_jumped = true;
+                        }
+                        player.velocity.y = 2.85f;
+
+                        jump_held = true;
+
+                        last_jump = now;
+                    }
+
+                    camera.update(player, delta);
                 }
-                glBufferSubData(GL_ARRAY_BUFFER, 0, vertex_batches[i].size() * sizeof(Vertex), vertex_batches[i].data());
 
-                // Upload index data
-                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+                // Player
+                drawQuad(2, player.collider.x, player.collider.y, player.collider.w, player.collider.h, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
 
-                if (resize_buffer) {
-                    glBufferData(GL_ELEMENT_ARRAY_BUFFER, 6 * buffer_size * sizeof(GLuint), nullptr, GL_DYNAMIC_DRAW);
+                for (const Rect &rect: level.draw_data) {
+                    drawQuad(rect, vertex_batches, indices, camera);
                 }
-                glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, indices[i].size() * sizeof(GLuint), indices[i].data());
-
-                // Draw the batched data
-                glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices[i].size()), GL_UNSIGNED_INT, 0);
+            } else {
+                GLubyte color = (collidePoint({-0.4f, -0.1f, 0.8f, 0.2f}, mouse_pos_normalized)) ? 120: 180;
+                if (color == 120 && left_clicked) {
+                    main_menu = false;
+                }
+                drawQuad(0, -0.4f, -0.1f, 0.8f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, color, color, color, vertex_batches, indices);
+                pixel_font.drawText(
+                    "Main Menu",
+                    glm::vec2(0.0f, 0.5f + (SDL_cos(now) * 0.1f)),
+                    POS_CENTER,
+                    ((SDL_cos(now) + 1.0) * 127.5),
+                    ((SDL_sin(now) + 1.0) * 127.5),
+                    ((SDL_cos(now + (SDL_PI_D / 2.0)) + 1.0) * 127.5),
+                    0.125f,
+                    vertex_batches,
+                    indices
+                );
+                pixel_font.drawText(
+                    "Play",
+                    glm::vec2(0.0f),
+                    POS_CENTER,
+                    20,
+                    20,
+                    20,
+                    0.125f,
+                    vertex_batches,
+                    indices
+                );
             }
-        }
 
-        // Swap framebuffer
-        SDL_GL_SwapWindow(window);
+            glClearColor(0.2f,0.3f,0.3f,1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+
+            basic_shader.use();
+            basic_shader.setFloat(aspect_loc, aspect_ratio);
+
+            glBindVertexArray(VAO);
+
+            // Batch a draw call for every different texture
+            for (GLuint i = 0; i < textures.size(); i++) {
+                if (!indices[i].empty()) {
+                    textures[i].bind(0);
+                    
+                    // Upload vertex data
+                    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+
+                    // Resize the buffer if any of the batches have more than 256 quads to draw
+                    bool resize_buffer = vertex_batches[i].size() > buffer_size;
+
+                    if (resize_buffer) {
+                        buffer_size = vertex_batches[i].size();
+                        glBufferData(GL_ARRAY_BUFFER, 4 * buffer_size * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
+                    }
+                    glBufferSubData(GL_ARRAY_BUFFER, 0, vertex_batches[i].size() * sizeof(Vertex), vertex_batches[i].data());
+
+                    // Upload index data
+                    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+
+                    if (resize_buffer) {
+                        glBufferData(GL_ELEMENT_ARRAY_BUFFER, 6 * buffer_size * sizeof(GLuint), nullptr, GL_DYNAMIC_DRAW);
+                    }
+                    glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, indices[i].size() * sizeof(GLuint), indices[i].data());
+
+                    // Draw the batched data
+                    glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices[i].size()), GL_UNSIGNED_INT, 0);
+                }
+            }
+
+            // Swap framebuffer
+            SDL_GL_SwapWindow(window);
+        }
     }
 
     glDeleteVertexArrays(1, &VAO);

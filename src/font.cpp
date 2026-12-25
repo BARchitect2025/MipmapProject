@@ -14,7 +14,7 @@ Font::Font(const std::string &font_name, GLuint tex_ID) {
     std::string buffer;
 
     // Make it so glaze does not error when it sees stuff
-    // in the json that I do not have in my struct
+    // in the json file that I do not have in my struct
     constexpr glz::opts options{.error_on_unknown_keys = false};
     auto ec = glz::read_file_json<options>(font_data, font_name, buffer);
     if (ec) {
@@ -29,19 +29,31 @@ Font::Font(const std::string &font_name, GLuint tex_ID) {
         return;
     }
 
+    float scaleW = (float)font_data.common.scaleW;
+    float scaleH = (float)font_data.common.scaleH;
+
+    float norm = (font_data.common.lineHeight > 0) ? (float)font_data.common.lineHeight: scaleH;
+
+    base_offset = (float)font_data.common.base / norm;
+
     for (int i = 0; i < font_data.chars.size(); i++) {
-        if (font_data.chars[i].id > 255) continue;
+        FontData::CharacterData c_data = font_data.chars[i];
 
-        chars[font_data.chars[i].id].x = (float)font_data.chars[i].x / (float)font_data.common.scaleW;
-        chars[font_data.chars[i].id].y = 1.0f - ((float)(font_data.chars[i].y + font_data.chars[i].height) / (float)font_data.common.scaleH);
+        // Only do ASCII characters
+        if (c_data.id > 255) continue;
 
-        chars[font_data.chars[i].id].width = (float)font_data.chars[i].width / (float)font_data.common.scaleW;
-        chars[font_data.chars[i].id].height = (float)font_data.chars[i].height / (float)font_data.common.scaleH;
+        // Tex uvs
+        chars[c_data.id].u = (float)c_data.x / scaleW;
+        chars[c_data.id].v = 1.0f - ((float)(c_data.y + c_data.height)) / scaleH;
+        chars[c_data.id].tex_w = (float)c_data.width / scaleW;
+        chars[c_data.id].tex_h = (float)c_data.height / scaleH;
 
-        chars[font_data.chars[i].id].xoffset = (float)font_data.chars[i].xoffset / (float)font_data.common.scaleW;
-        chars[font_data.chars[i].id].yoffset = (float)font_data.chars[i].yoffset / (float)font_data.common.scaleH;
-
-        chars[font_data.chars[i].id].xadvance = (float)font_data.chars[i].xadvance / (float)font_data.common.scaleW;
+        // Screen space stuff for drawing purposes
+        chars[c_data.id].width = (float)c_data.width / norm;
+        chars[c_data.id].height = (float)c_data.height / norm;
+        chars[c_data.id].xoffset = (float)c_data.xoffset / norm;
+        chars[c_data.id].yoffset = (float)c_data.yoffset / norm;
+        chars[c_data.id].xadvance = (float)c_data.xadvance / norm;
     }
 
     fail_flag = false;
@@ -50,7 +62,7 @@ Font::Font(const std::string &font_name, GLuint tex_ID) {
 void Font::drawText(
     const std::string &text,
     const glm::vec2 &pos,
-    Uint32 flags,
+    TextDrawFlags flags,
     GLubyte r,
     GLubyte g,
     GLubyte b,
@@ -65,22 +77,30 @@ void Font::drawText(
 
     glm::vec2 p = pos;
 
-    if (!flags) {
-        for (int i = 0; i < t_len; i++) {
+    if (flags & TextDrawFlags::POS_CENTER) {
+        float total_width = 0.0f;
+        for (unsigned char ch: text) {
+            total_width += chars[ch].xadvance * size;
+        }
+        p.x -= total_width * 0.5f;
+        p.y += (base_offset * 0.65f) * size;
+    }
+
+    for (unsigned char ch: text) {
+        const Character &glyph = chars[ch];
+
+        if (glyph.width > 0.0f && glyph.height > 0.0f) {
             Rect rect {};
 
-            rect.x = p.x;
-            rect.y = p.y;
+            rect.x = p.x + glyph.xoffset * size;
+            rect.y = p.y - (glyph.yoffset + glyph.height) * size;
+            rect.w = glyph.width * size;
+            rect.h = glyph.height * size;
 
-            p.x += chars[text[i]].width * size;
-
-            rect.w = chars[text[i]].width * size;
-            rect.h = chars[text[i]].height * size;
-
-            rect.u = chars[text[i]].x;
-            rect.v = chars[text[i]].y;
-            rect.tex_w = chars[text[i]].width;
-            rect.tex_h = chars[text[i]].height;
+            rect.u = glyph.u;
+            rect.v = glyph.v;
+            rect.tex_w = glyph.tex_w;
+            rect.tex_h = glyph.tex_h;
 
             rect.r = r;
             rect.g = g;
@@ -90,5 +110,7 @@ void Font::drawText(
 
             drawQuad(rect, vertex_batches, indices, cam);
         }
+
+        p.x += glyph.xadvance * size;
     }
 }

@@ -8,7 +8,6 @@
 
 #include "glm/ext/vector_float2.hpp"
 
-#include "texture.h"
 #include "renderer.h"
 
 // Flags for drawing text
@@ -34,7 +33,7 @@ public:
     void drawText(
         const std::string &text,
         const glm::vec2 &pos,
-        Uint32 flags,
+        TextDrawFlags flags,
         GLubyte r,
         GLubyte g,
         GLubyte b,
@@ -64,14 +63,16 @@ public:
     };
 
     struct Character {
-        GLfloat x = 0.0f, y = 0.0f, width = 0.0f, height = 0.0f;
-        GLfloat xoffset = 0, yoffset = 0, xadvance = 0;
+        GLfloat u = 0.0f, v = 0.0f, tex_w = 0.0f, tex_h = 0.0f;
+        GLfloat width = 0.0f, height = 0.0f;
+        GLfloat xoffset = 0.0f, yoffset = 0.0f, xadvance = 0.0f;
     };
 private:
     Character chars[256]{};
 
     GLuint lineHeight;
     GLuint base;
+    GLfloat base_offset;
 };
 
 #endif
