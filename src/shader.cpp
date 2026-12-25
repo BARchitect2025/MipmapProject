@@ -71,6 +71,20 @@ Shader::~Shader() {
     glDeleteProgram(ID);
 }
 
+Shader::Shader(Shader &&other) noexcept : ID(other.ID) {
+    other.ID = 0;
+}
+
+Shader& Shader::operator=(Shader &&other) noexcept {
+    if (this != &other) {
+        glDeleteProgram(ID);
+        ID = other.ID;
+        other.ID = 0;
+    }
+
+    return *this;
+}
+
 void Shader::use() const {
     glUseProgram(ID);
 }

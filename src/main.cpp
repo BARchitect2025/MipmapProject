@@ -116,29 +116,42 @@ int main(int argc, char* argv[]) {
         // For untextured quads
         textures.emplace_back(white, 1, 1);
 
-        // For font
+        // Font texture
         textures.emplace_back("resources/fonts/Pixel12x10.png");
 
+        // Placeholders for now, my team is making the real things (i hope)
         textures.emplace_back("resources/textures/placeholder1.png");
         textures.emplace_back("resources/textures/placeholder2.png");
 
         Font pixel_font("resources/fonts/Pixel12x10.json", 1);
 
-        Shader basic_shader("resources/shaders/basic.vert", "resources/shaders/basic.frag");
-        std::unordered_map<std::string, GLint> shader_uniforms = basic_shader.getUniformLocations({"u_Texture", "u_AspectRatio"});
-        GLint texture_loc = shader_uniforms["u_Texture"];
-        GLint aspect_loc = shader_uniforms["u_AspectRatio"];
+        // Shader vector for all my shaders
+        std::vector<Shader> shaders;
+        shaders.emplace_back("resources/shaders/basic.vert", "resources/shaders/basic.frag");
+        shaders.emplace_back("resources/shaders/wiggly.vert", "resources/shaders/basic.frag");
 
-        // Use shader and set texture uniform (it will be the same forever)
-        basic_shader.use();
-        basic_shader.setInt(texture_loc, 0);
+        std::unordered_map<std::string, GLint> shader_uniforms = shaders[0].getUniformLocations({"u_Texture", "u_AspectRatio"});
+        
+        shaders[0].use();
+        shaders[0].setInt(shader_uniforms["u_Texture"], 0);
 
+        GLint aspect_locs[2] = {shader_uniforms["u_AspectRatio"]};
+
+        shader_uniforms = shaders[1].getUniformLocations({"u_Texture", "u_AspectRatio", "u_Time"});
+
+        shaders[1].use();
+        shaders[1].setInt(shader_uniforms["u_Texture"], 0);
+
+        aspect_locs[1] = shader_uniforms["u_AspectRatio"];
+        GLint time_loc = shader_uniforms["u_Time"];
+
+        // Load the level
         std::string l1_name = "resources/levels/level1.json";
         Level level = loadLevel(l1_name);
 
         // Vertices per texture, and their indices
-        std::unordered_map<GLuint, std::vector<Vertex>> vertex_batches;
-        std::unordered_map<GLuint, std::vector<GLuint>> indices;
+        std::unordered_map<GLuint64, std::vector<Vertex>> vertex_batches;
+        std::unordered_map<GLuint64, std::vector<GLuint>> indices;
         int drawn_this_frame = 0;
 
         // Player variable and movement states
@@ -243,9 +256,12 @@ int main(int argc, char* argv[]) {
             }
 
             // Reset batch draw buffers
-            for (int i = 0; i < textures.size(); i++) {
-                vertex_batches[i].clear();
-                indices[i].clear();
+            for (auto &[key, batch]: vertex_batches) {
+                batch.clear();
+            }
+
+            for (auto &[key, index_batch]: indices) {
+                index_batch.clear();
             }
             drawn_this_frame = 0;
 
@@ -344,7 +360,7 @@ int main(int argc, char* argv[]) {
                 }
 
                 // Player
-                drawQuad(2, player.collider.x, player.collider.y, player.collider.w, player.collider.h, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+                drawQuad(2, 0, player.collider.x, player.collider.y, player.collider.w, player.collider.h, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
 
                 for (const Rect &rect: level.draw_data) {
                     drawQuad(rect, vertex_batches, indices, camera);
@@ -354,10 +370,11 @@ int main(int argc, char* argv[]) {
                 if (color == 120 && left_clicked) {
                     main_menu = false;
                 }
-                drawQuad(0, -0.4f, -0.1f, 0.8f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, color, color, color, vertex_batches, indices);
+                drawQuad(0, 0, -0.4f, -0.1f, 0.8f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, color, color, color, vertex_batches, indices);
                 pixel_font.drawText(
+                    1,
                     "Main Menu",
-                    glm::vec2(0.0f, 0.5f + (SDL_cos(now) * 0.1f)),
+                    glm::vec2(0.0f, 0.5f),
                     POS_CENTER,
                     ((SDL_cos(now) + 1.0) * 127.5),
                     ((SDL_sin(now) + 1.0) * 127.5),
@@ -367,6 +384,7 @@ int main(int argc, char* argv[]) {
                     indices
                 );
                 pixel_font.drawText(
+                    0,
                     "Play",
                     glm::vec2(0.0f),
                     POS_CENTER,
@@ -382,38 +400,48 @@ int main(int argc, char* argv[]) {
             glClearColor(0.2f,0.3f,0.3f,1.0f);
             glClear(GL_COLOR_BUFFER_BIT);
 
-            basic_shader.use();
-            basic_shader.setFloat(aspect_loc, aspect_ratio);
-
             glBindVertexArray(VAO);
 
             // Batch a draw call for every different texture
-            for (GLuint i = 0; i < textures.size(); i++) {
-                if (!indices[i].empty()) {
-                    textures[i].bind(0);
+            for (GLuint i = 0; i < shaders.size(); i++) {
+                shaders[i].use();
+                shaders[i].setFloat(aspect_locs[i], aspect_ratio);
+
+                if (i == 1) {
+                    shaders[i].setFloat(time_loc, now);
+                }
+
+                for (GLuint j = 0; j < textures.size(); j++) {
+                    GLuint64 index = i;
+                    index <<= 32;
+                    index += j;
                     
-                    // Upload vertex data
-                    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+                    if (!indices[index].empty()) {
+                        textures[j].bind(0);
+                        
+                        // Upload vertex data
+                        glBindBuffer(GL_ARRAY_BUFFER, VBO);
 
-                    // Resize the buffer if any of the batches have more than 256 quads to draw
-                    bool resize_buffer = vertex_batches[i].size() > buffer_size;
+                        // Resize the buffer if any of the batches have more than 256 quads to draw
+                        bool resize_buffer = vertex_batches[index].size() > buffer_size * 4;
 
-                    if (resize_buffer) {
-                        buffer_size = vertex_batches[i].size();
-                        glBufferData(GL_ARRAY_BUFFER, 4 * buffer_size * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
+                        if (resize_buffer) {
+                            buffer_size = (GLsizei)(vertex_batches[index].size() / 4);
+                            glBufferData(GL_ARRAY_BUFFER, 4 * buffer_size * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
+                        }
+                        glBufferSubData(GL_ARRAY_BUFFER, 0, vertex_batches[index].size() * sizeof(Vertex), vertex_batches[index].data());
+
+                        // Upload index data
+                        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+
+                        if (resize_buffer) {
+                            glBufferData(GL_ELEMENT_ARRAY_BUFFER, 6 * buffer_size * sizeof(GLuint), nullptr, GL_DYNAMIC_DRAW);
+                        }
+                        glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, indices[index].size() * sizeof(GLuint), indices[index].data());
+
+                        // Draw the batched data
+                        glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices[index].size()), GL_UNSIGNED_INT, 0);
                     }
-                    glBufferSubData(GL_ARRAY_BUFFER, 0, vertex_batches[i].size() * sizeof(Vertex), vertex_batches[i].data());
-
-                    // Upload index data
-                    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-
-                    if (resize_buffer) {
-                        glBufferData(GL_ELEMENT_ARRAY_BUFFER, 6 * buffer_size * sizeof(GLuint), nullptr, GL_DYNAMIC_DRAW);
-                    }
-                    glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, indices[i].size() * sizeof(GLuint), indices[i].data());
-
-                    // Draw the batched data
-                    glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices[i].size()), GL_UNSIGNED_INT, 0);
                 }
             }
 

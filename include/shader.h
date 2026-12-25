@@ -22,6 +22,13 @@ public:
     Shader(const char* vertexPath, const char* fragmentPath);
     ~Shader();
 
+    Shader(const Shader&) = delete;
+    Shader& operator=(const Shader&) = delete;
+
+    Shader(Shader &&other) noexcept;
+
+    Shader& operator=(Shader &&other) noexcept;
+
     void use() const;
 
     void loadUniforms(const std::string names[], int numUniforms);

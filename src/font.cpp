@@ -60,6 +60,7 @@ Font::Font(const std::string &font_name, GLuint tex_ID) {
 }
 
 void Font::drawText(
+    GLuint shader_ID,
     const std::string &text,
     const glm::vec2 &pos,
     TextDrawFlags flags,
@@ -67,8 +68,8 @@ void Font::drawText(
     GLubyte g,
     GLubyte b,
     GLfloat size,
-    std::unordered_map<GLuint, std::vector<Vertex>> &vertex_batches,
-    std::unordered_map<GLuint, std::vector<GLuint>> &indices,
+    std::unordered_map<GLuint64, std::vector<Vertex>> &vertex_batches,
+    std::unordered_map<GLuint64, std::vector<GLuint>> &indices,
     const Camera &cam
 ) const {
     int t_len = text.length();
@@ -107,6 +108,7 @@ void Font::drawText(
             rect.b = b;
 
             rect.tex_ID = tex_ID;
+            rect.shader_ID = shader_ID;
 
             drawQuad(rect, vertex_batches, indices, cam);
         }

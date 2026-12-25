@@ -31,6 +31,7 @@ public:
     Font& operator=(Font&&) noexcept = default;
 
     void drawText(
+        GLuint shader_ID,
         const std::string &text,
         const glm::vec2 &pos,
         TextDrawFlags flags,
@@ -38,8 +39,8 @@ public:
         GLubyte g,
         GLubyte b,
         GLfloat size,
-        std::unordered_map<GLuint, std::vector<Vertex>> &vertex_batches,
-        std::unordered_map<GLuint, std::vector<GLuint>> &indices,
+        std::unordered_map<GLuint64, std::vector<Vertex>> &vertex_batches,
+        std::unordered_map<GLuint64, std::vector<GLuint>> &indices,
         const Camera &cam = {glm::vec2(0.0f, 0.0f)}
     ) const;
 
