@@ -3,6 +3,13 @@
 
 #include "level.h"
 
+namespace {
+    struct LevelData {
+        std::vector<Box> colliders;
+        std::vector<Rect> draw_data;
+    };
+};
+
 Level loadLevel(const std::string &file_name) {
     LevelData level_data {};
     std::string buffer;

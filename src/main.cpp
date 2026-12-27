@@ -20,8 +20,7 @@
 #include "renderer.h"
 #include "level.h"
 #include "font.h"
-
-#include "glaze/glaze.hpp"
+#include "animation.h"
 
 float aspect_ratio;
 
@@ -38,6 +37,9 @@ int main(int argc, char* argv[]) {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 4);
 
     int width = 800, height = 600;
     aspect_ratio = (float)width / (float)height;
@@ -69,6 +71,8 @@ int main(int argc, char* argv[]) {
         SDL_Quit();
         return -1;
     }
+
+    glEnable(GL_MULTISAMPLE);
 
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -109,6 +113,7 @@ int main(int argc, char* argv[]) {
     // Enclosed it in a block to make segfault not happen when textures
     // and shaders try to de-init themselves after opengl context is gone
     {
+        Animator player_animator("resources/textures/placeholder1.json", 2);
         std::vector<Texture> textures;
 
         GLubyte white[] = {255, 255, 255, 255};
@@ -128,21 +133,14 @@ int main(int argc, char* argv[]) {
         // Shader vector for all my shaders
         std::vector<Shader> shaders;
         shaders.emplace_back("resources/shaders/basic.vert", "resources/shaders/basic.frag");
-        shaders.emplace_back("resources/shaders/wiggly.vert", "resources/shaders/basic.frag");
 
         std::unordered_map<std::string, GLint> shader_uniforms = shaders[0].getUniformLocations({"u_Texture", "u_AspectRatio"});
         
         shaders[0].use();
         shaders[0].setInt(shader_uniforms["u_Texture"], 0);
 
-        GLint aspect_locs[2] = {shader_uniforms["u_AspectRatio"]};
+        GLint aspect_locs[1] = {shader_uniforms["u_AspectRatio"]};
 
-        shader_uniforms = shaders[1].getUniformLocations({"u_Texture", "u_AspectRatio", "u_Time"});
-
-        shaders[1].use();
-        shaders[1].setInt(shader_uniforms["u_Texture"], 0);
-
-        aspect_locs[1] = shader_uniforms["u_AspectRatio"];
         GLint time_loc = shader_uniforms["u_Time"];
 
         // Load the level
@@ -189,7 +187,7 @@ int main(int argc, char* argv[]) {
         glm::vec2 mouse_pos_normalized = glm::vec2(0.0f);
 
         double last_frame = ((double)SDL_GetTicks()) / 1000.0;
-        double second_ago = last_frame;
+        double five_seconds_ago = last_frame;
 
         SDL_Event event;
         while (running) {
@@ -199,12 +197,12 @@ int main(int argc, char* argv[]) {
 
             delta = std::min(delta, 0.05);
 
-            if (now - second_ago > 5.0) {
+            if (now - five_seconds_ago > 5.0) {
                 SDL_Log("Player x: %f", player.collider.x);
                 SDL_Log("Player y: %f", player.collider.y);
                 SDL_Log("Player vx: %f", player.velocity.x);
                 SDL_Log("Player vy: %f", player.velocity.y);
-                second_ago = now;
+                five_seconds_ago = now;
             }
 
             while (SDL_PollEvent(&event)) {
@@ -360,7 +358,24 @@ int main(int argc, char* argv[]) {
                 }
 
                 // Player
-                drawQuad(2, 0, player.collider.x, player.collider.y, player.collider.w, player.collider.h, 0.0f, 0.0f, 1.0f, 1.0f, 255, 255, 255, vertex_batches, indices, camera);
+                if (player.velocity.x == 0.0f && player_animator.current_anim_name != "idle") {
+                    player_animator.start_anim("idle", now);
+                } else if (player.velocity.x != 0.0f && player_animator.current_anim_name != "walk") {
+                    player_animator.start_anim("walk", now);
+                }
+
+                player_animator.update(now);
+
+                player_animator.draw(
+                    glm::vec2(player.collider.x, player.collider.y),
+                    glm::vec2(0.1),
+                    player.velocity.x < 0.0f,
+                    0,
+                    vertex_batches,
+                    indices,
+                    camera
+                );
+                
 
                 for (const Rect &rect: level.draw_data) {
                     drawQuad(rect, vertex_batches, indices, camera);
@@ -372,7 +387,7 @@ int main(int argc, char* argv[]) {
                 }
                 drawQuad(0, 0, -0.4f, -0.1f, 0.8f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, color, color, color, vertex_batches, indices);
                 pixel_font.drawText(
-                    1,
+                    0,
                     "Main Menu",
                     glm::vec2(0.0f, 0.5f),
                     POS_CENTER,
@@ -423,7 +438,7 @@ int main(int argc, char* argv[]) {
                         glBindBuffer(GL_ARRAY_BUFFER, VBO);
 
                         // Resize the buffer if any of the batches have more than 256 quads to draw
-                        bool resize_buffer = vertex_batches[index].size() > buffer_size * 4;
+                        bool resize_buffer = (vertex_batches[index].size() + 3) > buffer_size * 4;
 
                         if (resize_buffer) {
                             buffer_size = (GLsizei)(vertex_batches[index].size() / 4);

@@ -12,11 +12,6 @@ struct Level {
     std::vector<Rect> draw_data;
 };
 
-struct LevelData {
-    std::vector<Box> colliders;
-    std::vector<Rect> draw_data;
-};
-
 Level loadLevel(const std::string &file_name);
 
 #endif
