@@ -97,17 +97,15 @@ void Animator::draw(
         rect.tex_w = current_anim->frames[current_frame].tex_w;
         rect.tex_h = current_anim->frames[current_frame].tex_h;
     } else {
-        GLfloat u, v, tex_w, tex_h;
+        GLfloat u, tex_w;
         u = current_anim->frames[current_frame].u;
-        v = current_anim->frames[current_frame].v;
         tex_w = current_anim->frames[current_frame].tex_w;
 
         u += tex_w;
-        v += tex_h;
         tex_w = -tex_w;
 
         rect.u = u;
-        rect.v = v;
+        rect.v = current_anim->frames[current_frame].v;
         rect.tex_w = tex_w;
         rect.tex_h = current_anim->frames[current_frame].tex_h;
     }
