@@ -2,7 +2,7 @@
 #include "SDL3/SDL_stdinc.h"
 #include "glm/ext/vector_float2.hpp"
 
-bool CollisionMap::overlaps(const Box &a, const Box &b) const {
+bool overlaps(const Box &a, const Box &b) {
     return (a.x < b.x + b.w &&
             a.x + a.w > b.x &&
             a.y < b.y + b.h &&

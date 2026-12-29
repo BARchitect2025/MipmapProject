@@ -24,6 +24,7 @@ namespace {
 
 Animator::Animator(const std::string &animation_file, GLuint tex_ID) {
     current_frame = 0;
+    current_anim = nullptr;
     current_anim_name = "";
 
     this->tex_ID = tex_ID;
@@ -83,7 +84,9 @@ void Animator::draw(
     std::unordered_map<GLuint64, std::vector<Vertex>> &vertex_batches,
     std::unordered_map<GLuint64, std::vector<GLuint>> &indices,
     const Camera &cam
-) {
+) const {
+    if (current_anim == nullptr) return;
+    
     Rect rect;
 
     rect.x = pos.x;

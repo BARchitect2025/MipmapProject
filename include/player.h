@@ -7,6 +7,9 @@ struct Player {
     Box collider;
 
     glm::vec2 velocity;
+
+    int coins;
+    int health;
 };
 
 #endif

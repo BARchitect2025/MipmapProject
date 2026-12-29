@@ -1,8 +1,10 @@
 #include <unordered_map>
 #include <vector>
+#include <cmath>
 
 #include "SDL3/SDL_events.h"
 #include "SDL3/SDL_keycode.h"
+#include "SDL3/SDL_log.h"
 #include "SDL3/SDL_stdinc.h"
 #include "SDL3/SDL_video.h"
 #include "SDL3/SDL.h"
@@ -126,7 +128,8 @@ int main(int argc, char* argv[]) {
 
         // Placeholders for now, my team is making the real things (i hope)
         textures.emplace_back("resources/textures/placeholder1.png");
-        textures.emplace_back("resources/textures/placeholder2.png");
+        textures.emplace_back("resources/textures/tilemap.png");
+        textures.emplace_back("resources/textures/coin.png");
 
         Font pixel_font("resources/fonts/Pixel12x10.json", 1);
 
@@ -140,8 +143,6 @@ int main(int argc, char* argv[]) {
         shaders[0].setInt(shader_uniforms["u_Texture"], 0);
 
         GLint aspect_locs[1] = {shader_uniforms["u_AspectRatio"]};
-
-        GLint time_loc = shader_uniforms["u_Time"];
 
         // Load the level
         std::string l1_name = "resources/levels/level1.json";
@@ -160,8 +161,11 @@ int main(int argc, char* argv[]) {
                 0.1f,
                 0.1f
             },
-            .velocity = glm::vec2(0.0f, 0.0f)
+            .velocity = glm::vec2(0.0f, 0.0f),
+            .coins = 0,
+            .health = 50
         };
+        bool w_pressed = false;
         bool jump_pressed = false;
         bool jump_held = false;
         double last_jump = 0.0f;
@@ -202,6 +206,8 @@ int main(int argc, char* argv[]) {
                 SDL_Log("Player y: %f", player.collider.y);
                 SDL_Log("Player vx: %f", player.velocity.x);
                 SDL_Log("Player vy: %f", player.velocity.y);
+                SDL_Log("Screen width: %d", width);
+                SDL_Log("Screen height: %d", height);
                 five_seconds_ago = now;
             }
 
@@ -216,8 +222,10 @@ int main(int argc, char* argv[]) {
                 } else if (event.type == SDL_EVENT_KEY_DOWN) {
                     switch (event.key.key) {
                         case SDLK_SPACE:
-                        case SDLK_W:
                             jump_pressed = true;
+                            break;
+                        case SDLK_W:
+                            w_pressed = true;
                             break;
                         case SDLK_A:
                             moving_left = true;
@@ -232,8 +240,9 @@ int main(int argc, char* argv[]) {
                 } else if (event.type == SDL_EVENT_KEY_UP) {
                     switch (event.key.key) {
                         case SDLK_SPACE:
-                        case SDLK_W:
                             jump_pressed = false;
+                        case SDLK_W:
+                            w_pressed = false;
                             jump_held = false;
                             break;
                         case SDLK_A:
@@ -262,6 +271,8 @@ int main(int argc, char* argv[]) {
                 index_batch.clear();
             }
             drawn_this_frame = 0;
+
+            float pixel_size = 2.0f / static_cast<float>(height);
 
             if (!main_menu) {
                 if (!pause_menu) {
@@ -376,10 +387,24 @@ int main(int argc, char* argv[]) {
                     camera
                 );
                 
+                level.pickup_map.checkPickupCollision(player, w_pressed);
 
-                for (const Rect &rect: level.draw_data) {
-                    drawQuad(rect, vertex_batches, indices, camera);
-                }
+                float pixel_size = 2.0f / static_cast<float>(height);
+
+                level.pickup_map.draw(vertex_batches, indices, camera);
+                level.tilemap.draw(pixel_size, vertex_batches, indices, camera);
+
+                pixel_font.drawText(0,
+                    "Coins: " + std::to_string(player.coins),
+                    glm::vec2(0.0f, 0.9f),
+                    POS_CENTER,
+                    0,
+                    0,
+                    0,
+                    0.125f,
+                    vertex_batches,
+                    indices
+                );
             } else {
                 GLubyte color = (collidePoint({-0.4f, -0.1f, 0.8f, 0.2f}, mouse_pos_normalized)) ? 120: 180;
                 if (color == 120 && left_clicked) {
@@ -422,10 +447,6 @@ int main(int argc, char* argv[]) {
                 shaders[i].use();
                 shaders[i].setFloat(aspect_locs[i], aspect_ratio);
 
-                if (i == 1) {
-                    shaders[i].setFloat(time_loc, now);
-                }
-
                 for (GLuint j = 0; j < textures.size(); j++) {
                     GLuint64 index = i;
                     index <<= 32;
@@ -441,7 +462,7 @@ int main(int argc, char* argv[]) {
                         bool resize_buffer = (vertex_batches[index].size() + 3) > buffer_size * 4;
 
                         if (resize_buffer) {
-                            buffer_size = (GLsizei)(vertex_batches[index].size() / 4);
+                            buffer_size = (GLsizei)((vertex_batches[index].size() + 3) / 4);
                             glBufferData(GL_ARRAY_BUFFER, 4 * buffer_size * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
                         }
                         glBufferSubData(GL_ARRAY_BUFFER, 0, vertex_batches[index].size() * sizeof(Vertex), vertex_batches[index].data());

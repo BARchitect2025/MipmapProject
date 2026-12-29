@@ -9,6 +9,8 @@ add_executable(${PROJECT_NAME}
     level.cpp
     font.cpp
     animation.cpp
+    tilemap.cpp
+    pickups.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE

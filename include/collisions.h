@@ -27,8 +27,9 @@ public:
     void addCollider(const Box &b);
 private:
     std::vector<Box> boxes;
-    bool overlaps(const Box& a, const Box& b) const;
 };
+
+bool overlaps(const Box& a, const Box& b);
 
 bool collidePoint(const Box &b, float x, float y);
 bool collidePoint(const Box &b, glm::vec2 point);
