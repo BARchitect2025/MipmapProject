@@ -25,10 +25,9 @@ namespace {
         };
         
         struct TileDescriptor {
-            GLfloat u, v, tex_w, tex_h;
+            GLfloat u, v, tex_w, tex_h; 
+            GLfloat tile_width, tile_height;
         };
-
-        GLfloat tile_width, tile_height;
 
         GLuint tex_ID, shader_ID;
         
@@ -66,8 +65,8 @@ Level loadLevel(const std::string &file_name) {
         TileMap::Tile tile;
         tile.x = raw_tile.x;
         tile.y = raw_tile.y;
-        tile.w = level_data.tilemap.tile_width;
-        tile.h = level_data.tilemap.tile_height;
+        tile.w = level_data.tilemap.tile_descriptors[raw_tile.tile_ID].tile_width;
+        tile.h = level_data.tilemap.tile_descriptors[raw_tile.tile_ID].tile_height;
 
         if (raw_tile.tile_ID < level_data.tilemap.tile_descriptors.size()) {
             tile.tileset_u = level_data.tilemap.tile_descriptors[raw_tile.tile_ID].u;

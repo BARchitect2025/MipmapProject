@@ -3,8 +3,6 @@
         {"x": -1.0, "y": 0.0, "w": 2.0, "h": 0.2}
     ],
     "tilemap": {
-        "tile_width": 0.2,
-        "tile_height": 0.2,
         "tex_ID": 3,
         "shader_ID": 0,
 
@@ -13,37 +11,49 @@
                 "u": 0.01,
                 "v": 0.67,
                 "tex_w": 0.32,
-                "tex_h": 0.32
+                "tex_h": 0.32,
+                "tile_width": 0.2,
+                "tile_height": 0.2
             },
             {
                 "u": 0.34,
                 "v": 0.67,
                 "tex_w": 0.32,
-                "tex_h": 0.32
+                "tex_h": 0.32,
+                "tile_width": 0.2,
+                "tile_height": 0.2
             },
             {
                 "u": 0.67,
                 "v": 0.67,
                 "tex_w": 0.32,
-                "tex_h": 0.32
+                "tex_h": 0.32,
+                "tile_width": 0.2,
+                "tile_height": 0.2
             },
             {
                 "u": 0.01,
                 "v": 0.34,
                 "tex_w": 0.32,
-                "tex_h": 0.32
+                "tex_h": 0.32,
+                "tile_width": 0.2,
+                "tile_height": 0.2
             },
             {
                 "u": 0.34,
                 "v": 0.34,
                 "tex_w": 0.32,
-                "tex_h": 0.32
+                "tex_h": 0.32,
+                "tile_width": 0.2,
+                "tile_height": 0.2
             },
             {
                 "u": 0.67,
                 "v": 0.34,
                 "tex_w": 0.32,
-                "tex_h": 0.32
+                "tex_h": 0.32,
+                "tile_width": 0.2,
+                "tile_height": 0.2
             }
         ],
         "tiles": [
