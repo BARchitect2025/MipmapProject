@@ -9,8 +9,7 @@ void TileMap::addTile(const Tile &t) {
 
 void TileMap::draw(
     float pixel_size,
-    std::unordered_map<GLuint64, std::vector<Vertex>> &vertex_batches,
-    std::unordered_map<GLuint64, std::vector<GLuint>> &indices,
+    const Renderer &renderer,
     const Camera &cam
 ) const {
     Camera snapped_cam = cam;
@@ -44,6 +43,6 @@ void TileMap::draw(
         r.g = 255;
         r.b = 255;
 
-        drawQuad(r, vertex_batches, indices, snapped_cam);
+        renderer.drawQuad(r, snapped_cam);
     }
 }

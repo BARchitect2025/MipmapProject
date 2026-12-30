@@ -8,37 +8,38 @@
 #include <fstream>
 #include <unordered_map>
 
-Shader::Shader(const char* vertexPath, const char* fragmentPath) {
-    std::string vertexCode;
-    std::string fragmentCode;
-    std::ifstream vShaderFile;
-    std::ifstream fShaderFile;
+Shader::Shader(const char* vs_path, const char* fs_path) {
+    std::string vs_code;
+    std::string fs_code;
+    std::ifstream vs_file;
+    std::ifstream fs_file;
 
-    vShaderFile.exceptions(std::ifstream::failbit | std::ifstream::badbit);
-    fShaderFile.exceptions(std::ifstream::failbit | std::ifstream::badbit);
+    vs_file.exceptions(std::ifstream::failbit | std::ifstream::badbit);
+    fs_file.exceptions(std::ifstream::failbit | std::ifstream::badbit);
 
     // Shader file reading
     try {
-        vShaderFile.open(vertexPath);
-        fShaderFile.open(fragmentPath);
+        vs_file.open(vs_path);
+        fs_file.open(fs_path);
 
         std::stringstream vShaderStream, fShaderStream;
 
-        vShaderStream << vShaderFile.rdbuf();
-        fShaderStream << fShaderFile.rdbuf();
+        vShaderStream << vs_file.rdbuf();
+        fShaderStream << fs_file.rdbuf();
 
-        vShaderFile.close();
-        fShaderFile.close();
+        vs_file.close();
+        fs_file.close();
 
-        vertexCode = vShaderStream.str();
-        fragmentCode = fShaderStream.str();
+        vs_code = vShaderStream.str();
+        fs_code = fShaderStream.str();
     } catch (std::ifstream::failure &e) {
         SDL_Log("Could not read shader file: %s", e.what());
+        return;
     }
 
     // Shader code as c strings
-    const char* vShaderCode = vertexCode.c_str();
-    const char* fShaderCode = fragmentCode.c_str();
+    const char* vShaderCode = vs_code.c_str();
+    const char* fShaderCode = fs_code.c_str();
 
     // Shader ids
     GLuint vertex, fragment;

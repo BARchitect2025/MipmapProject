@@ -6,7 +6,7 @@
 #include "renderer.h"
 
 // Loads font from a BMFont font descriptor json and png
-Font::Font(const std::string &font_name, GLuint tex_ID) {
+void Font::loadFont(const std::string &font_name, GLuint tex_ID) {
     this->tex_ID = tex_ID;
 
     FontData font_data;
@@ -68,8 +68,7 @@ void Font::drawText(
     GLubyte g,
     GLubyte b,
     GLfloat size,
-    std::unordered_map<GLuint64, std::vector<Vertex>> &vertex_batches,
-    std::unordered_map<GLuint64, std::vector<GLuint>> &indices,
+    Renderer &renderer,
     const Camera &cam
 ) const {
     int t_len = text.length();
@@ -110,7 +109,7 @@ void Font::drawText(
             rect.tex_ID = tex_ID;
             rect.shader_ID = shader_ID;
 
-            drawQuad(rect, vertex_batches, indices, cam);
+            renderer.drawQuad(rect, cam);
         }
 
         p.x += glyph.xadvance * size;

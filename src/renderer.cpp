@@ -3,7 +3,59 @@
 
 extern float aspect_ratio;
 
-void drawQuad(
+// Renderer initialization function
+void Renderer::init() {
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glGenBuffers(1, &EBO);
+
+    glBindVertexArray(VAO);
+
+    // Make buffers with a default size of 256 quads
+    buffer_size = 256;
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, 4 * buffer_size * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
+
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, 6 * buffer_size * sizeof(GLuint), nullptr, GL_DYNAMIC_DRAW);
+
+    // Vertex data pointer stuff so the shader knows where to look
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, x));
+    glEnableVertexAttribArray(0);
+
+    // Texture UV pointer
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, u));
+    glEnableVertexAttribArray(1);
+
+    // Color pointer
+    glVertexAttribPointer(2, 3, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vertex), (void*)offsetof(Vertex, r));
+    glEnableVertexAttribArray(2);
+
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    
+    glBindVertexArray(0);
+}
+
+void Renderer::loadShader(const std::string &vs_name, const std::string &fs_name) {
+    shaders.emplace_back(vs_name, fs_name);
+    std::unordered_map<std::string, GLint> s_uniforms = shaders.back().getUniformLocations({"u_Texture", "u_AspectRatio"});
+
+    uniforms.emplace_back(std::make_pair(s_uniforms["u_Texture"], s_uniforms["u_AspectRatio"]));
+}
+
+void Renderer::loadTexture(const std::string &tex_path) {
+    textures.emplace_back(tex_path);
+}
+
+void Renderer::loadTexture(const GLubyte* data, GLuint width, GLuint height) {
+    textures.emplace_back(data, width, height);
+}
+
+int Renderer::getNumTextures() {
+    return textures.size();
+}
+
+void Renderer::drawQuad(
     GLuint tex_ID,
     GLuint shader_ID,
     float x, float y,
@@ -12,8 +64,6 @@ void drawQuad(
     float tex_width,
     float tex_height,
     GLubyte r, GLubyte g, GLubyte b,
-    std::unordered_map<GLuint64, std::vector<Vertex>> &vertex_batches,
-    std::unordered_map<GLuint64, std::vector<GLuint>> &indices,
     const Camera &cam
 ) {
     x -= cam.pos.x;
@@ -42,7 +92,7 @@ void drawQuad(
     indices[id].push_back(3 + base_vertex);
 }
 
-void drawQuad(
+void Renderer::drawQuad(
     GLuint tex_ID,
     GLuint shader_ID,
     glm::vec2 pos,
@@ -50,8 +100,6 @@ void drawQuad(
     glm::vec2 tex_coords,
     glm::vec2 tex_extent,
     GLubyte r, GLubyte g, GLubyte b,
-    std::unordered_map<GLuint64, std::vector<Vertex>> &vertex_batches,
-    std::unordered_map<GLuint64, std::vector<GLuint>> &indices,
     const Camera &cam
 ) {
     pos -= cam.pos;
@@ -79,10 +127,8 @@ void drawQuad(
     indices[id].push_back(3 + base_vertex);
 }
 
-void drawQuad(
+void Renderer::drawQuad(
     Rect r,
-    std::unordered_map<GLuint64, std::vector<Vertex>> &vertex_batches,
-    std::unordered_map<GLuint64, std::vector<GLuint>> &indices,
     const Camera &cam
 ) {
     r.x -= cam.pos.x;
@@ -109,4 +155,54 @@ void drawQuad(
     indices[id].push_back(1 + base_vertex);
     indices[id].push_back(2 + base_vertex);
     indices[id].push_back(3 + base_vertex);
+}
+
+void Renderer::clearBatches() {
+    vertex_batches.clear();
+    indices.clear();
+}
+
+void Renderer::drawBatches(const Engine &engine) {
+    glClearColor(0.2f,0.3f,0.3f,1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    glBindVertexArray(VAO);
+    
+    for (GLuint i = 0; i < shaders.size(); i++) {
+        shaders[i].use();
+        shaders[i].setFloat(uniforms[i].second, aspect_ratio);
+
+        for (GLuint j = 0; j < textures.size(); j++) {
+            GLuint64 index = i;
+            index <<= 32;
+            index += j;
+            
+            if (!indices[index].empty()) {
+                textures[j].bind(0);
+                
+                // Upload vertex data
+                glBindBuffer(GL_ARRAY_BUFFER, VBO);
+
+                // Resize the buffer if any of the batches have more than 256 quads to draw
+                bool resize_buffer = (vertex_batches[index].size() + 3) > buffer_size * 4;
+
+                if (resize_buffer) {
+                    buffer_size = (GLsizei)((vertex_batches[index].size() + 3) / 4);
+                    glBufferData(GL_ARRAY_BUFFER, 4 * buffer_size * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
+                }
+                glBufferSubData(GL_ARRAY_BUFFER, 0, vertex_batches[index].size() * sizeof(Vertex), vertex_batches[index].data());
+
+                // Upload index data
+                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+
+                if (resize_buffer) {
+                    glBufferData(GL_ELEMENT_ARRAY_BUFFER, 6 * buffer_size * sizeof(GLuint), nullptr, GL_DYNAMIC_DRAW);
+                }
+                glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, indices[index].size() * sizeof(GLuint), indices[index].data());
+
+                // Draw the batched data
+                glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices[index].size()), GL_UNSIGNED_INT, 0);
+            }
+        }
+    }
 }

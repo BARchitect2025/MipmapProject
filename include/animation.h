@@ -39,8 +39,7 @@ struct Animator {
         glm::vec2 extent,
         bool inverted,
         GLuint shader_ID,
-        std::unordered_map<GLuint64, std::vector<Vertex>> &vertex_batches,
-        std::unordered_map<GLuint64, std::vector<GLuint>> &indices,
+        const Renderer &renderer,
         const Camera &cam = {glm::vec2(0.0f, 0.0f)}
     ) const;
 };

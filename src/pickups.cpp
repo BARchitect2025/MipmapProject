@@ -5,12 +5,11 @@
 #include "player.h"
 
 void PickupMap::draw(
-    std::unordered_map<GLuint64, std::vector<Vertex>> &vertex_batches,
-    std::unordered_map<GLuint64, std::vector<GLuint>> &indices,
+    const Renderer &renderer,
     const Camera &cam
 ) const {
     for (const PickupMap::Pickup &pickup: pickups) {
-        drawQuad(pickup.draw_rect, vertex_batches, indices, cam);
+        renderer.drawQuad(pickup.draw_rect, cam);
     }
 }
 

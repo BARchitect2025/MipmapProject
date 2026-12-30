@@ -1,9 +1,13 @@
 {
+    "required_textures": [
+        "resources/textures/coin.png",
+        "resources/textures/tilemap.png"
+    ],
     "colliders": [
         {"x": -1.0, "y": 0.0, "w": 2.0, "h": 0.2}
     ],
     "tilemap": {
-        "tex_ID": 3,
+        "tex_ID": 1,
         "shader_ID": 0,
 
         "tile_descriptors": [
@@ -108,8 +112,7 @@
                 "y": 0.0
             },
 
-
-
+            // Second layer of dirt
             {
                 "tile_ID": 3,
                 "x": -1.0,
@@ -168,7 +171,7 @@
             "y": 1.2,
             "w": 0.05,
             "h": 0.05,
-            "tex_ID": 4,
+            "tex_ID": 1,
             "shader_ID": 0,
             "type": "COIN",
             "chest_item": "",
@@ -180,7 +183,7 @@
             "y": 0.9,
             "w": 0.05,
             "h": 0.05,
-            "tex_ID": 4,
+            "tex_ID": 1,
             "shader_ID": 0,
             "type": "COIN",
             "chest_item": "",
@@ -192,7 +195,7 @@
             "y": 0.6,
             "w": 0.05,
             "h": 0.05,
-            "tex_ID": 4,
+            "tex_ID": 1,
             "shader_ID": 0,
             "type": "COIN",
             "chest_item": "",

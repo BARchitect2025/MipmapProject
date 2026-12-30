@@ -25,8 +25,7 @@ struct TileMap {
 
     void draw(
         float pixel_size,
-        std::unordered_map<GLuint64, std::vector<Vertex>> &vertex_batches,
-        std::unordered_map<GLuint64, std::vector<GLuint>> &indices,
+        const Renderer &renderer,
         const Camera &cam
     ) const;
 };

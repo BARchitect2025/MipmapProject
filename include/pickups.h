@@ -29,8 +29,7 @@ struct PickupMap {
     std::vector<Pickup> pickups;
 
     void draw(
-        std::unordered_map<GLuint64, std::vector<Vertex>> &vertex_batches,
-        std::unordered_map<GLuint64, std::vector<GLuint>> &indices,
+        const Renderer &renderer,
         const Camera &cam
     ) const;
     void checkPickupCollision(Player &player, bool pressing_w);

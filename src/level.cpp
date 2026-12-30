@@ -7,6 +7,7 @@
 #include "renderer.h"
 #include "tilemap.h"
 #include "level.h"
+#include "engine.h"
 
 namespace {
     struct RawPickup {
@@ -36,17 +37,29 @@ namespace {
     };
 
     struct LevelData {
+        std::vector<std::string> required_textures;
+
         std::vector<Box> colliders;
         std::vector<RawPickup> pickups;
         TileMapData tilemap;
     };
 };
 
-Level loadLevel(const std::string &file_name) {
+Level loadLevel(const std::string &file_name, Engine &engine) {
     LevelData level_data {};
     std::string buffer;
 
-    auto ec = glz::read_file_json(level_data, file_name, buffer);
+    int num_textures_loaded = engine.getNumLoadedTextures();
+
+    for (const std::string &tex_file_name: level_data.required_textures) {
+        engine.loadTexture(tex_file_name);
+    }
+
+    constexpr glz::opts options{
+        .comments = true
+    };
+
+    auto ec = glz::read_file_json<options>(level_data, file_name, buffer);
     if (ec) {
         SDL_Log("Failed to load level: %s", glz::format_error(ec, buffer).c_str());
         return {{}, {}};
@@ -58,7 +71,7 @@ Level loadLevel(const std::string &file_name) {
         level.collision_map.addCollider(b);
     }
 
-    level.tilemap.tex_ID = level_data.tilemap.tex_ID;
+    level.tilemap.tex_ID = level_data.tilemap.tex_ID + num_textures_loaded;
     level.tilemap.shader_ID = level_data.tilemap.shader_ID;
     
     for (const TileMapData::RawTile raw_tile: level_data.tilemap.tiles) {
@@ -96,7 +109,7 @@ Level loadLevel(const std::string &file_name) {
         p.draw_rect.g = 255;
         p.draw_rect.b = 255;
 
-        p.draw_rect.tex_ID = raw_pickup.tex_ID;
+        p.draw_rect.tex_ID = raw_pickup.tex_ID + num_textures_loaded;
         p.draw_rect.shader_ID = raw_pickup.shader_ID;
 
         if (raw_pickup.type == "COIN") {

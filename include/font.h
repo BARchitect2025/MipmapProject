@@ -22,7 +22,7 @@ public:
 
     bool fail_flag;
 
-    Font(const std::string &font_name, GLuint tex_ID);
+    void loadFont(const std::string &font_name, GLuint tex_ID);
 
     Font(const Font&) = delete;
     Font& operator=(const Font&) = delete;
@@ -39,8 +39,7 @@ public:
         GLubyte g,
         GLubyte b,
         GLfloat size,
-        std::unordered_map<GLuint64, std::vector<Vertex>> &vertex_batches,
-        std::unordered_map<GLuint64, std::vector<GLuint>> &indices,
+        Renderer &renderer,
         const Camera &cam = {glm::vec2(0.0f, 0.0f)}
     ) const;
 

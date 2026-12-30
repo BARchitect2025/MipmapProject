@@ -145,8 +145,7 @@ int main(int argc, char* argv[]) {
         GLint aspect_locs[1] = {shader_uniforms["u_AspectRatio"]};
 
         // Load the level
-        std::string l1_name = "resources/levels/level1.json";
-        Level level = loadLevel(l1_name);
+        Level level = loadLevel("resources/levels/level1.jsonc");
 
         // Vertices per texture, and their indices
         std::unordered_map<GLuint64, std::vector<Vertex>> vertex_batches;
@@ -401,16 +400,14 @@ int main(int argc, char* argv[]) {
                     0,
                     0,
                     0,
-                    0.125f,
-                    vertex_batches,
-                    indices
+                    0.125f
                 );
             } else {
                 GLubyte color = (collidePoint({-0.4f, -0.1f, 0.8f, 0.2f}, mouse_pos_normalized)) ? 120: 180;
                 if (color == 120 && left_clicked) {
                     main_menu = false;
                 }
-                drawQuad(0, 0, -0.4f, -0.1f, 0.8f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, color, color, color, vertex_batches, indices);
+                drawQuad(0, 0, -0.4f, -0.1f, 0.8f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, color, color, color);
                 pixel_font.drawText(
                     0,
                     "Main Menu",
@@ -443,43 +440,7 @@ int main(int argc, char* argv[]) {
             glBindVertexArray(VAO);
 
             // Batch a draw call for every different texture
-            for (GLuint i = 0; i < shaders.size(); i++) {
-                shaders[i].use();
-                shaders[i].setFloat(aspect_locs[i], aspect_ratio);
-
-                for (GLuint j = 0; j < textures.size(); j++) {
-                    GLuint64 index = i;
-                    index <<= 32;
-                    index += j;
-                    
-                    if (!indices[index].empty()) {
-                        textures[j].bind(0);
-                        
-                        // Upload vertex data
-                        glBindBuffer(GL_ARRAY_BUFFER, VBO);
-
-                        // Resize the buffer if any of the batches have more than 256 quads to draw
-                        bool resize_buffer = (vertex_batches[index].size() + 3) > buffer_size * 4;
-
-                        if (resize_buffer) {
-                            buffer_size = (GLsizei)((vertex_batches[index].size() + 3) / 4);
-                            glBufferData(GL_ARRAY_BUFFER, 4 * buffer_size * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
-                        }
-                        glBufferSubData(GL_ARRAY_BUFFER, 0, vertex_batches[index].size() * sizeof(Vertex), vertex_batches[index].data());
-
-                        // Upload index data
-                        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-
-                        if (resize_buffer) {
-                            glBufferData(GL_ELEMENT_ARRAY_BUFFER, 6 * buffer_size * sizeof(GLuint), nullptr, GL_DYNAMIC_DRAW);
-                        }
-                        glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, indices[index].size() * sizeof(GLuint), indices[index].data());
-
-                        // Draw the batched data
-                        glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices[index].size()), GL_UNSIGNED_INT, 0);
-                    }
-                }
-            }
+            
 
             // Swap framebuffer
             SDL_GL_SwapWindow(window);
