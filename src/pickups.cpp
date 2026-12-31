@@ -1,5 +1,6 @@
 #include "SDL3/SDL_log.h"
 
+#include "audio.h"
 #include "renderer.h"
 #include "pickups.h"
 #include "collisions.h"
@@ -14,11 +15,12 @@ void PickupMap::draw(
     }
 }
 
-void PickupMap::checkPickupCollision(Player &player, bool pressing_w) {
+void PickupMap::checkPickupCollision(Player &player, bool pressing_w, AudioPlayer &audio_player) {
     for (int i = pickups.size() - 1; i >= 0; i--) {
         const PickupMap::Pickup &pickup = pickups[i];
 
         if (overlaps(pickup.collider, player.collider)) {
+            audio_player.playSound(pickup.pickup_sound);
             switch (pickup.type) {
                 case PickupType::COIN: {
                     player.coins += pickup.amount;

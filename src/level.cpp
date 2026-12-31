@@ -1,5 +1,7 @@
+#include <unordered_map>
 #include <vector>
 
+#include "audio.h"
 #include "glaze/json.hpp"
 #include "SDL3/SDL_log.h"
 
@@ -17,6 +19,7 @@ namespace {
         std::string chest_item;
         std::string blueprint_type;
         int amount;
+        std::string pickup_sound;
     };
 
     struct TileMapData {
@@ -38,6 +41,7 @@ namespace {
 
     struct LevelData {
         std::vector<std::string> required_textures;
+        std::unordered_map<std::string, std::string> required_sounds;
 
         std::vector<Box> colliders;
         std::vector<RawPickup> pickups;
@@ -45,7 +49,7 @@ namespace {
     };
 };
 
-Level loadLevel(const std::string &file_name, Engine &engine) {
+Level loadLevel(const std::string &file_name, Engine &engine, AudioPlayer &audio_player) {
     LevelData level_data {};
     std::string buffer;
 
@@ -65,6 +69,10 @@ Level loadLevel(const std::string &file_name, Engine &engine) {
         engine.loadTexture(tex_file_name);
     }
 
+    for (const auto &[name, path]: level_data.required_sounds) {
+        audio_player.loadSound(path, name);
+    }
+
     Level level;
     
     for (const Box &b: level_data.colliders) {
@@ -75,22 +83,20 @@ Level loadLevel(const std::string &file_name, Engine &engine) {
     level.tilemap.shader_ID = level_data.tilemap.shader_ID;
     
     for (const TileMapData::RawTile raw_tile: level_data.tilemap.tiles) {
-        TileMap::Tile tile;
-        tile.x = raw_tile.x;
-        tile.y = raw_tile.y;
-        tile.w = level_data.tilemap.tile_descriptors[raw_tile.tile_ID].tile_width;
-        tile.h = level_data.tilemap.tile_descriptors[raw_tile.tile_ID].tile_height;
-
         if (raw_tile.tile_ID < level_data.tilemap.tile_descriptors.size()) {
+            TileMap::Tile tile;
+            tile.x = raw_tile.x;
+            tile.y = raw_tile.y;
+            tile.w = level_data.tilemap.tile_descriptors[raw_tile.tile_ID].tile_width;
+            tile.h = level_data.tilemap.tile_descriptors[raw_tile.tile_ID].tile_height;
+
             tile.tileset_u = level_data.tilemap.tile_descriptors[raw_tile.tile_ID].u;
             tile.tileset_v = level_data.tilemap.tile_descriptors[raw_tile.tile_ID].v;
             tile.tileset_tex_w = level_data.tilemap.tile_descriptors[raw_tile.tile_ID].tex_w;
             tile.tileset_tex_h = level_data.tilemap.tile_descriptors[raw_tile.tile_ID].tex_h;
-        } else {
-            return {};
-        }
 
-        level.tilemap.addTile(tile);
+            level.tilemap.addTile(tile);
+        }
     }
 
     for (const RawPickup &raw_pickup: level_data.pickups) {
@@ -111,6 +117,8 @@ Level loadLevel(const std::string &file_name, Engine &engine) {
 
         p.draw_rect.tex_ID = raw_pickup.tex_ID + num_textures_loaded;
         p.draw_rect.shader_ID = raw_pickup.shader_ID;
+
+        p.pickup_sound = raw_pickup.pickup_sound;
 
         if (raw_pickup.type == "COIN") {
             // Coins! IDK what they will be used for though. Maybe healing or

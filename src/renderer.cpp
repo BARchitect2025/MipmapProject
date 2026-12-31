@@ -171,8 +171,13 @@ void Renderer::drawQuad(
 }
 
 void Renderer::clearBatches() {
-    vertex_batches.clear();
-    indices.clear();
+    for (auto &[key, buffer]: vertex_batches) {
+        buffer.clear();
+    }
+    
+    for (auto &[key, buffer]: indices) {
+        buffer.clear();
+    }
 }
 
 void Renderer::drawBatches() {

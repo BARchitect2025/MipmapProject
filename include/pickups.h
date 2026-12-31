@@ -1,6 +1,9 @@
 #ifndef PICKUP_MAP_H
 #define PICKUP_MAP_H
 
+#include <string>
+
+#include "audio.h"
 #include "renderer.h"
 #include "player.h"
 
@@ -24,6 +27,8 @@ struct PickupMap {
 
         ChestItem chest_item = ChestItem::COIN;
         int amount = 0;
+
+        std::string pickup_sound;
     };
 
     std::vector<Pickup> pickups;
@@ -33,7 +38,7 @@ struct PickupMap {
         const Camera &cam
     ) const;
     
-    void checkPickupCollision(Player &player, bool pressing_w);
+    void checkPickupCollision(Player &player, bool pressing_w, AudioPlayer &audio_player);
 };
 
 #endif

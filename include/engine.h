@@ -5,13 +5,12 @@
 
 #include "SDL3/SDL_video.h"
 #include "player.h"
-#include "shader.h"
-#include "texture.h"
 #include "camera.h"
 #include "renderer.h"
 #include "font.h"
 #include "level.h"
 #include "animation.h"
+#include "audio.h"
 
 class Engine {
 public:
@@ -60,6 +59,8 @@ private:
     SDL_Window* window;
     SDL_GLContext context;
 
+    AudioPlayer audio_player;
+    
     Renderer renderer;
     Font font;
 

@@ -7,3 +7,9 @@
 [submodule "thirdparty/glaze"]
 	path = thirdparty/glaze
 	url = https://github.com/stephenberry/glaze.git
+[submodule "sdl_mixer"]
+	path = sdl_mixer
+	url = https://github.com/libsdl-org/sdl_mixer
+[submodule "thirdparty/sdl_mixer"]
+	path = thirdparty/sdl_mixer
+	url = https://github.com/libsdl-org/sdl_mixer

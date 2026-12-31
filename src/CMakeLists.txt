@@ -12,6 +12,7 @@ add_executable(${PROJECT_NAME}
     tilemap.cpp
     pickups.cpp
     engine.cpp
+    audio.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE

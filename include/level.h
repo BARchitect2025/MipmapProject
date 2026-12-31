@@ -3,6 +3,7 @@
 
 #include <string>
 
+#include "audio.h"
 #include "collisions.h"
 #include "tilemap.h"
 #include "pickups.h"
@@ -16,6 +17,6 @@ struct Level {
 // Forward declaration
 class Engine;
 
-Level loadLevel(const std::string &file_name, Engine &engine);
+Level loadLevel(const std::string &file_name, Engine &engine, AudioPlayer &audio_player);
 
 #endif

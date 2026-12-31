@@ -66,6 +66,10 @@ bool Engine::init() {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
+    if (!audio_player.init()) {
+        SDL_Log("Audio player could not initialize! Quitting app!");
+    }
+
     renderer.init();
 
     renderer.aspect_ratio = aspect_ratio;
@@ -81,7 +85,7 @@ bool Engine::init() {
     // And the font, assigning it its corresponding texture index in the vector
     font.loadFont("resources/fonts/Pixel12x10.json", 1);
 
-    loaded_level = loadLevel("resources/levels/level1.jsonc", *this);
+    loaded_level = loadLevel("resources/map.json", *this, audio_player);
 
     // Initialize the player
     player.collider.x = 0.0f;
@@ -328,7 +332,7 @@ void Engine::run() {
                 player_cam
             );
                 
-            loaded_level.pickup_map.checkPickupCollision(player, game_flags.w_pressed);
+            loaded_level.pickup_map.checkPickupCollision(player, game_flags.w_pressed, audio_player);
 
             float pixel_size = 2.0f / static_cast<float>(window_height);
 
@@ -381,6 +385,9 @@ void Engine::run() {
         // Swap framebuffer
         SDL_GL_SwapWindow(window);
     }
+
+    renderer.cleanup();
+    audio_player.destroy();
 }
 
 void Engine::loadTexture(const std::string &tex_path) {
