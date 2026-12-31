@@ -13,6 +13,9 @@ struct Level {
     TileMap tilemap;
 };
 
-Level loadLevel(const std::string &file_name);
+// Forward declaration
+class Engine;
+
+Level loadLevel(const std::string &file_name, Engine &engine);
 
 #endif

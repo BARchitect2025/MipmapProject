@@ -29,6 +29,7 @@ struct Animator {
 
     std::unordered_map<std::string, Animation> animations;
 
+    Animator() = default;
     Animator(const std::string &animation_file, GLuint tex_ID);
 
     void start_anim(std::string animation, double now);
@@ -39,7 +40,7 @@ struct Animator {
         glm::vec2 extent,
         bool inverted,
         GLuint shader_ID,
-        const Renderer &renderer,
+        Renderer &renderer,
         const Camera &cam = {glm::vec2(0.0f, 0.0f)}
     ) const;
 };

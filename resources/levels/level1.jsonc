@@ -1,13 +1,13 @@
 {
     "required_textures": [
-        "resources/textures/coin.png",
-        "resources/textures/tilemap.png"
+        "resources/textures/tilemap.png",
+        "resources/textures/coin.png"
     ],
     "colliders": [
         {"x": -1.0, "y": 0.0, "w": 2.0, "h": 0.2}
     ],
     "tilemap": {
-        "tex_ID": 1,
+        "tex_ID": 0,
         "shader_ID": 0,
 
         "tile_descriptors": [

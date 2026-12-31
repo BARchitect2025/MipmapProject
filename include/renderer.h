@@ -10,7 +10,7 @@
 
 #include "camera.h"
 #include "shader.h"
-#include "engine.h"
+#include "texture.h"
 
 struct Vertex {
     GLfloat x, y, u, v;
@@ -26,7 +26,10 @@ struct Rect {
 
 class Renderer {
 public:
+    double aspect_ratio;
+
     void init();
+    void cleanup();
 
     void loadShader(const std::string &vs_name, const std::string &fs_name);
 
@@ -58,12 +61,12 @@ public:
     );
 
     void drawQuad(
-        const Rect &r,
+        Rect r,
         const Camera &cam = {glm::vec2(0.0f, 0.0f)}
     );
 
     void clearBatches();
-    void drawBatches(const Engine &engine);
+    void drawBatches();
 private:
     GLsizei buffer_size;
     GLuint VBO, VAO, EBO;

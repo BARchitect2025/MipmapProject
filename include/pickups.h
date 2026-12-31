@@ -29,9 +29,10 @@ struct PickupMap {
     std::vector<Pickup> pickups;
 
     void draw(
-        const Renderer &renderer,
+        Renderer &renderer,
         const Camera &cam
     ) const;
+    
     void checkPickupCollision(Player &player, bool pressing_w);
 };
 

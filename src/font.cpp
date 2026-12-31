@@ -79,9 +79,11 @@ void Font::drawText(
 
     if (flags & TextDrawFlags::POS_CENTER) {
         float total_width = 0.0f;
+
         for (unsigned char ch: text) {
             total_width += chars[ch].xadvance * size;
         }
+        
         p.x -= total_width * 0.5f;
         p.y += (base_offset * 0.65f) * size;
     }

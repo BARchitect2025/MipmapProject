@@ -24,6 +24,7 @@ public:
 
     void loadFont(const std::string &font_name, GLuint tex_ID);
 
+    Font() = default;
     Font(const Font&) = delete;
     Font& operator=(const Font&) = delete;
 

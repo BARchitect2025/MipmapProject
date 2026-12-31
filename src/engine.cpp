@@ -1,4 +1,13 @@
 #include "engine.h"
+#include "SDL3/SDL_video.h"
+#include "level.h"
+
+Engine::~Engine() {
+    renderer.cleanup();
+    if (context) SDL_GL_DestroyContext(context);
+    if (window) SDL_DestroyWindow(window);
+    SDL_Quit();
+}
 
 bool Engine::init() {
     SDL_SetAppMetadata("Peppermint", "0.0.0", "com.barchitect.peppermint");
@@ -22,6 +31,8 @@ bool Engine::init() {
     window_width = 800;
     window_height = 600;
 
+    aspect_ratio = (float)window_width / (float)window_height;
+
     window = SDL_CreateWindow("Peppermint", window_width, window_height, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
     if (window == nullptr) {
         SDL_Log("Couldn't create window: %s", SDL_GetError());
@@ -30,7 +41,7 @@ bool Engine::init() {
     }
 
     // Create OpenGL context
-    SDL_GLContext context = SDL_GL_CreateContext(window);
+    context = SDL_GL_CreateContext(window);
     if (!context) {
         SDL_Log("Couldn't create OpenGL context: %s", SDL_GetError());
         SDL_DestroyWindow(window);
@@ -57,6 +68,8 @@ bool Engine::init() {
 
     renderer.init();
 
+    renderer.aspect_ratio = aspect_ratio;
+
     renderer.loadShader("resources/shaders/basic.vert", "resources/shaders/basic.frag");
     
     // Load the base textures
@@ -67,6 +80,8 @@ bool Engine::init() {
 
     // And the font, assigning it its corresponding texture index in the vector
     font.loadFont("resources/fonts/Pixel12x10.json", 1);
+
+    loaded_level = loadLevel("resources/levels/level1.jsonc", *this);
 
     // Initialize the player
     player.collider.x = 0.0f;
@@ -139,9 +154,13 @@ void Engine::run() {
             if (event.type == SDL_EVENT_QUIT) {
                 game_flags.running = false;
             } else if (event.type == SDL_EVENT_WINDOW_RESIZED) {
+                // Window resizing and aspect ratio stuff
                 window_width = event.window.data1;
                 window_height = event.window.data2;
+
                 aspect_ratio = (float)window_width / (float)window_height;
+                renderer.aspect_ratio = aspect_ratio;
+
                 glViewport(0, 0, window_width, window_height);
             } else if (event.type == SDL_EVENT_KEY_DOWN) {
                 switch (event.key.key) {
@@ -165,9 +184,10 @@ void Engine::run() {
                 switch (event.key.key) {
                     case SDLK_SPACE:
                         game_flags.jump_pressed = false;
+                        game_flags.jump_held = false;
+                        break;
                     case SDLK_W:
                         game_flags.w_pressed = false;
-                        game_flags.jump_held = false;
                         break;
                     case SDLK_A:
                         game_flags.moving_left = false;
@@ -188,11 +208,11 @@ void Engine::run() {
 
         renderer.clearBatches();
 
-        if (!main_menu) {
-            if (!pause_menu) {
+        if (!game_flags.main_menu) {
+            if (!game_flags.pause_menu) {
                 float target_move_dir = 0.0f;
-                if (moving_right) target_move_dir += 1.0f;
-                if (moving_left) target_move_dir -= 1.0f;
+                if (game_flags.moving_right) target_move_dir += 1.0f;
+                if (game_flags.moving_left) target_move_dir -= 1.0f;
 
                 if (target_move_dir != 0.0f) {
                     if ((target_move_dir > 0.0f && player.velocity.x < 1.0f) || (target_move_dir < 0.0f && player.velocity.x > -1.0f)) {
@@ -215,21 +235,26 @@ void Engine::run() {
                     player.velocity.x -= 5.0f * delta * dir;
                 }
 
-                if ((jumped && !double_jumped) && (jump_pressed && !jump_held) && now - last_jump < 0.2 && player.velocity.x != 0.0f) {
+                if (
+                    (game_flags.jumped && !game_flags.double_jumped) &&
+                    (game_flags.jump_pressed && !game_flags.jump_held) &&
+                    now - game_flags.last_jump < 0.2 &&
+                    player.velocity.x != 0.0f
+                ) {
                     player.velocity.x += (player.velocity.x > 0.0f) ? 3.0f: -3.0f;
                 }
 
                 Uint8 collision_flags = COLLIDE_NONE;
                 player.collider.x += player.velocity.x * delta;
 
-                collision_flags |= level.collision_map.collideX(player.collider, player.velocity);
+                collision_flags |= loaded_level.collision_map.collideX(player.collider, player.velocity);
 
                 if (collision_flags & (COLLIDE_LEFT | COLLIDE_RIGHT)) {
                     player.velocity.x = 0.0f;
                 }
 
                 player.collider.y += player.velocity.y * delta;
-                collision_flags |= level.collision_map.collideY(player.collider, player.velocity);
+                collision_flags |= loaded_level.collision_map.collideY(player.collider, player.velocity);
 
                 // Jump velocity was calculated by jump vel = gravity * time to peak of jump
                 // Gravity being (2 * jump height) / time to peak ** 2
@@ -246,40 +271,43 @@ void Engine::run() {
 
                     collide_bottom = true;
 
-                    grounded_last_frame = true;
+                    game_flags.grounded_last_frame = true;
 
-                    jumped = false;
-                    double_jumped = false;
+                    game_flags.jumped = false;
+                    game_flags.double_jumped = false;
                 } else {
                     player.velocity.y -= 8.16f * delta;
 
-                    if (grounded_last_frame && !jumped) {
-                        fell_off_time = now;
+                    if (game_flags.grounded_last_frame && !game_flags.jumped) {
+                        game_flags.player_fell_off_time = now;
                     }
-                    grounded_last_frame = false;
+                    game_flags.grounded_last_frame = false;
                 }
                 
                 if ((collision_flags & COLLIDE_TOP) && player.velocity.y > 0.0f) {
                     player.velocity.y = 0.0f;
                 }
 
-                bool can_jump = !jumped && (collide_bottom || (now - fell_off_time < 0.1f));
-                bool can_double_jump = !can_jump && !double_jumped;
+                bool can_jump = !game_flags.jumped && (collide_bottom || (now - game_flags.player_fell_off_time < 0.1f));
+                bool can_double_jump = !can_jump && !game_flags.double_jumped;
 
-                if ((jump_pressed && !jump_held) && (can_jump || can_double_jump)) {
+                if (
+                    (game_flags.jump_pressed && !game_flags.jump_held) &&
+                    (can_jump || can_double_jump)
+                ) {
                     if (can_jump)  {
-                        jumped = true;
+                        game_flags.jumped = true;
                     } else {
-                        double_jumped = true;
+                        game_flags.double_jumped = true;
                     }
                     player.velocity.y = 2.85f;
 
-                    jump_held = true;
+                    game_flags.jump_held = true;
 
-                    last_jump = now;
+                    game_flags.last_jump = now;
                 }
 
-                camera.update(player, delta);
+                player_cam.update(player, delta);
             }
 
             // Player
@@ -304,8 +332,8 @@ void Engine::run() {
 
             float pixel_size = 2.0f / static_cast<float>(window_height);
 
-            loaded_level.pickup_map.draw(renderer, camera);
-            loaded_level.tilemap.draw(pixel_size, renderer, camera);
+            loaded_level.pickup_map.draw(renderer, player_cam);
+            loaded_level.tilemap.draw(pixel_size, renderer, player_cam);
 
             font.drawText(0,
                 "Coins: " + std::to_string(player.coins),
@@ -314,12 +342,13 @@ void Engine::run() {
                 0,
                 0,
                 0,
-                0.125f
+                0.125f,
+                renderer
             );
         } else {
             GLubyte color = (collidePoint({-0.4f, -0.1f, 0.8f, 0.2f}, game_flags.normalized_mouse_pos)) ? 120: 180;
             if (color == 120 && game_flags.left_clicked) {
-                main_menu = false;
+                game_flags.main_menu = false;
             }
             renderer.drawQuad(0, 0, -0.4f, -0.1f, 0.8f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, color, color, color);
             font.drawText(
@@ -330,7 +359,8 @@ void Engine::run() {
                 ((SDL_cos(now) + 1.0) * 127.5),
                 ((SDL_sin(now) + 1.0) * 127.5),
                 ((SDL_cos(now + (SDL_PI_D / 2.0)) + 1.0) * 127.5),
-                0.125f
+                0.125f,
+                renderer
             );
             font.drawText(
                 0,
@@ -340,12 +370,13 @@ void Engine::run() {
                 20,
                 20,
                 20,
-                0.125f
+                0.125f,
+                renderer
             );
         }
 
         // Batch a draw call for every different texture
-        
+        renderer.drawBatches();
 
         // Swap framebuffer
         SDL_GL_SwapWindow(window);

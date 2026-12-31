@@ -8,7 +8,7 @@
 #include <fstream>
 #include <unordered_map>
 
-Shader::Shader(const char* vs_path, const char* fs_path) {
+Shader::Shader(const std::string &vs_path, const std::string &fs_path) {
     std::string vs_code;
     std::string fs_code;
     std::ifstream vs_file;

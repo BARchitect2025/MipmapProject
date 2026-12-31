@@ -1,5 +1,6 @@
 #include "renderer.h"
 #include "camera.h"
+#include "font.h"
 
 extern float aspect_ratio;
 
@@ -34,6 +35,18 @@ void Renderer::init() {
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     
     glBindVertexArray(0);
+}
+
+void Renderer::cleanup() {
+    shaders.clear();
+    textures.clear();
+    if (VAO) glDeleteVertexArrays(1, &VAO);
+    if (VBO) glDeleteBuffers(1, &VBO);
+    if (EBO) glDeleteBuffers(1, &EBO);
+
+    VAO = 0;
+    VBO = 0;
+    EBO = 0;
 }
 
 void Renderer::loadShader(const std::string &vs_name, const std::string &fs_name) {
@@ -162,7 +175,7 @@ void Renderer::clearBatches() {
     indices.clear();
 }
 
-void Renderer::drawBatches(const Engine &engine) {
+void Renderer::drawBatches() {
     glClearColor(0.2f,0.3f,0.3f,1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 

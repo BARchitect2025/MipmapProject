@@ -51,10 +51,6 @@ Level loadLevel(const std::string &file_name, Engine &engine) {
 
     int num_textures_loaded = engine.getNumLoadedTextures();
 
-    for (const std::string &tex_file_name: level_data.required_textures) {
-        engine.loadTexture(tex_file_name);
-    }
-
     constexpr glz::opts options{
         .comments = true
     };
@@ -63,6 +59,10 @@ Level loadLevel(const std::string &file_name, Engine &engine) {
     if (ec) {
         SDL_Log("Failed to load level: %s", glz::format_error(ec, buffer).c_str());
         return {{}, {}};
+    }
+
+    for (const std::string &tex_file_name: level_data.required_textures) {
+        engine.loadTexture(tex_file_name);
     }
 
     Level level;

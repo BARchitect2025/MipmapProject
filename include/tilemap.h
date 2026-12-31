@@ -25,7 +25,7 @@ struct TileMap {
 
     void draw(
         float pixel_size,
-        const Renderer &renderer,
+        Renderer &renderer,
         const Camera &cam
     ) const;
 };

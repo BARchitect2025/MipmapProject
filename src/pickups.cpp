@@ -1,15 +1,16 @@
 #include "SDL3/SDL_log.h"
 
+#include "renderer.h"
 #include "pickups.h"
 #include "collisions.h"
 #include "player.h"
 
 void PickupMap::draw(
-    const Renderer &renderer,
+    Renderer &renderer,
     const Camera &cam
 ) const {
-    for (const PickupMap::Pickup &pickup: pickups) {
-        renderer.drawQuad(pickup.draw_rect, cam);
+    for (int i = 0; i < pickups.size(); i++) {
+        renderer.drawQuad(pickups[i].draw_rect, cam);
     }
 }
 

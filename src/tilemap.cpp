@@ -9,7 +9,7 @@ void TileMap::addTile(const Tile &t) {
 
 void TileMap::draw(
     float pixel_size,
-    const Renderer &renderer,
+    Renderer &renderer,
     const Camera &cam
 ) const {
     Camera snapped_cam = cam;

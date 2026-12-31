@@ -3,17 +3,20 @@
 
 #include "SDL3/SDL.h"
 
-#include "level.h"
-#include "font.h"
+#include "SDL3/SDL_video.h"
 #include "player.h"
-#include "renderer.h"
 #include "shader.h"
 #include "texture.h"
-#include "animation.h"
 #include "camera.h"
+#include "renderer.h"
+#include "font.h"
+#include "level.h"
+#include "animation.h"
 
 class Engine {
 public:
+    Engine() = default;
+    ~Engine();
 
     bool init();
     void run();
@@ -55,6 +58,7 @@ private:
     double aspect_ratio;
 
     SDL_Window* window;
+    SDL_GLContext context;
 
     Renderer renderer;
     Font font;

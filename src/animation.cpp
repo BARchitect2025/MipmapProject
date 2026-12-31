@@ -81,8 +81,7 @@ void Animator::draw(
     glm::vec2 extent,
     bool inverted,
     GLuint shader_ID,
-    std::unordered_map<GLuint64, std::vector<Vertex>> &vertex_batches,
-    std::unordered_map<GLuint64, std::vector<GLuint>> &indices,
+    Renderer &renderer,
     const Camera &cam
 ) const {
     if (current_anim == nullptr) return;
@@ -120,5 +119,5 @@ void Animator::draw(
     rect.g = 255;
     rect.b = 255;
 
-    drawQuad(rect, vertex_batches, indices, cam);
+    renderer.drawQuad(rect, cam);
 }
