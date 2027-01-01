@@ -1,7 +1,7 @@
 #ifndef RENDERING_H
 #define RENDERING_H
 
-#include <unordered_map>
+#include <map>
 #include <vector>
 
 #include "glm/ext/vector_float2.hpp"
@@ -19,7 +19,7 @@ struct Vertex {
 
 struct Rect {
     GLfloat x, y, w, h, u, v, tex_w, tex_h;
-    GLubyte r, g, b;
+    GLubyte r, g, b, layer;
 
     GLuint tex_ID, shader_ID;
 };
@@ -38,6 +38,7 @@ public:
     int getNumTextures();
 
     void drawQuad(
+        GLubyte layer,
         GLuint tex_ID,
         GLuint shader_ID,
         float x, float y,
@@ -50,6 +51,7 @@ public:
     );
 
     void drawQuad(
+        GLubyte layer,
         GLuint tex_ID,
         GLuint shader_ID,
         glm::vec2 pos,
@@ -76,8 +78,8 @@ private:
     
     std::vector<Texture> textures;
 
-    std::unordered_map<GLuint64, std::vector<Vertex>> vertex_batches;
-    std::unordered_map<GLuint64, std::vector<GLuint>> indices;
+    std::map<GLuint64, std::vector<Vertex>> vertex_batches;
+    std::map<GLuint64, std::vector<GLuint>> indices;
 };
 
 #endif

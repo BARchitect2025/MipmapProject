@@ -1,5 +1,7 @@
-#include "engine.h"
+#include "SDL3/SDL_filesystem.h"
 #include "SDL3/SDL_video.h"
+
+#include "engine.h"
 #include "level.h"
 
 Engine::~Engine() {
@@ -74,18 +76,18 @@ bool Engine::init() {
 
     renderer.aspect_ratio = aspect_ratio;
 
-    renderer.loadShader("resources/shaders/basic.vert", "resources/shaders/basic.frag");
+    renderer.loadShader("shaders/basic.vert", "shaders/basic.frag");
     
     // Load the base textures
     const GLubyte white[] = {255, 255, 255, 255};
     renderer.loadTexture(white, 1, 1);
-    loadTexture("resources/fonts/Pixel12x10.png");
-    loadTexture("resources/textures/placeholder1.png");
+    loadTexture("fonts/Pixel12x10.png");
+    loadTexture("textures/placeholder1.png");
 
     // And the font, assigning it its corresponding texture index in the vector
-    font.loadFont("resources/fonts/Pixel12x10.json", 1);
+    font.loadFont("fonts/Pixel12x10.json", 1);
 
-    loaded_level = loadLevel("resources/map.json", *this, audio_player);
+    loaded_level = loadLevel("map.json", *this, audio_player);
 
     // Initialize the player
     player.collider.x = 0.0f;
@@ -100,7 +102,7 @@ bool Engine::init() {
 
     player_cam.pos = glm::vec2(player.collider.x, player.collider.y);
 
-    player_animator = Animator("resources/textures/placeholder1.json", 2);
+    player_animator = Animator("textures/placeholder1.json", 2);
 
     return true;
 }
@@ -324,6 +326,7 @@ void Engine::run() {
             player_animator.update(now);
 
             player_animator.draw(
+                1,
                 glm::vec2(player.collider.x, player.collider.y),
                 glm::vec2(0.1),
                 player.velocity.x < 0.0f,
@@ -339,7 +342,9 @@ void Engine::run() {
             loaded_level.pickup_map.draw(renderer, player_cam);
             loaded_level.tilemap.draw(pixel_size, renderer, player_cam);
 
-            font.drawText(0,
+            font.drawText(
+                3,
+                0,
                 "Coins: " + std::to_string(player.coins),
                 glm::vec2(0.0f, 0.9f),
                 POS_CENTER,
@@ -354,8 +359,9 @@ void Engine::run() {
             if (color == 120 && game_flags.left_clicked) {
                 game_flags.main_menu = false;
             }
-            renderer.drawQuad(0, 0, -0.4f, -0.1f, 0.8f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, color, color, color);
+            renderer.drawQuad(2, 0, 0, -0.4f, -0.1f, 0.8f, 0.2f, 0.0f, 0.0f, 1.0f, 1.0f, color, color, color);
             font.drawText(
+                3,
                 0,
                 "Main Menu",
                 glm::vec2(0.0f, 0.5f),
@@ -367,6 +373,7 @@ void Engine::run() {
                 renderer
             );
             font.drawText(
+                3,
                 0,
                 "Play",
                 glm::vec2(0.0f),

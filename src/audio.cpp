@@ -4,6 +4,7 @@
 #include "SDL3_mixer/SDL_mixer.h"
 
 #include "audio.h"
+#include "resource.h"
 
 void AudioPlayer::destroy() {
     for (auto &[key, audio]: sounds) {
@@ -39,7 +40,7 @@ bool AudioPlayer::init() {
 }
 
 bool AudioPlayer::loadSound(std::string audio_path, std::string audio_name) {
-    sounds[audio_name] = MIX_LoadAudio(mixer, audio_path.c_str(), true);
+    sounds[audio_name] = MIX_LoadAudio(mixer, get_resource_path(audio_path).c_str(), true);
     if (!sounds[audio_name]) {
         SDL_Log("Failed to load audio file: %s", SDL_GetError());
         return false;

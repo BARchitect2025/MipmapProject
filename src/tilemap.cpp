@@ -26,6 +26,8 @@ void TileMap::draw(
         float y0 = std::round(t->y / pixel_size) * pixel_size;
         float y1 = std::round((t->y + t->h) / pixel_size) * pixel_size;
 
+        r.layer = layer;
+        
         r.x = x0;
         r.y = y0;
         r.w = x1 - x0;

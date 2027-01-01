@@ -1,6 +1,5 @@
 #include "renderer.h"
 #include "camera.h"
-#include "font.h"
 
 extern float aspect_ratio;
 
@@ -21,7 +20,7 @@ void Renderer::init() {
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, 6 * buffer_size * sizeof(GLuint), nullptr, GL_DYNAMIC_DRAW);
 
     // Vertex data pointer stuff so the shader knows where to look
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, x));
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, x));
     glEnableVertexAttribArray(0);
 
     // Texture UV pointer
@@ -69,6 +68,7 @@ int Renderer::getNumTextures() {
 }
 
 void Renderer::drawQuad(
+    GLubyte layer,
     GLuint tex_ID,
     GLuint shader_ID,
     float x, float y,
@@ -86,9 +86,7 @@ void Renderer::drawQuad(
         return;
     }
 
-    GLuint64 id = shader_ID;
-    id = id << 32;
-    id += tex_ID;
+    GLuint64 id = ((GLuint64)layer << 48) | ((GLuint64)shader_ID << 32) | tex_ID;
 
     GLuint base_vertex = static_cast<GLuint>(vertex_batches[id].size());
 
@@ -106,6 +104,7 @@ void Renderer::drawQuad(
 }
 
 void Renderer::drawQuad(
+    GLubyte layer,
     GLuint tex_ID,
     GLuint shader_ID,
     glm::vec2 pos,
@@ -121,9 +120,7 @@ void Renderer::drawQuad(
         return;
     }
 
-    GLuint64 id = shader_ID;
-    id <<= 32;
-    id += tex_ID;
+    GLuint64 id = ((GLuint64)layer << 48) | ((GLuint64)shader_ID << 32) | tex_ID;
 
     GLuint base_vertex = static_cast<GLuint>(vertex_batches[id].size());
 
@@ -151,9 +148,7 @@ void Renderer::drawQuad(
         return;
     }
 
-    GLuint64 id = r.shader_ID;
-    id <<= 32;
-    id += r.tex_ID;
+    GLuint64 id = ((GLuint64)r.layer << 48) | ((GLuint64)r.shader_ID << 32) | r.tex_ID;
 
     GLuint base_vertex = static_cast<GLuint>(vertex_batches[id].size());
 
@@ -186,41 +181,53 @@ void Renderer::drawBatches() {
 
     glBindVertexArray(VAO);
     
-    for (GLuint i = 0; i < shaders.size(); i++) {
-        shaders[i].use();
-        shaders[i].setFloat(uniforms[i].second, aspect_ratio);
+    GLuint current_shader = UINT32_MAX;
+    GLuint current_tex = UINT32_MAX;
 
-        for (GLuint j = 0; j < textures.size(); j++) {
-            GLuint64 index = i;
-            index <<= 32;
-            index += j;
-            
-            if (!indices[index].empty()) {
-                textures[j].bind(0);
-                
-                // Upload vertex data
-                glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    for (const auto &[id, vertices]: vertex_batches) {
+        const auto &batch_indices = indices[id];
 
-                // Resize the buffer if any of the batches have more than 256 quads to draw
-                bool resize_buffer = (vertex_batches[index].size() + 3) > buffer_size * 4;
+        if (batch_indices.empty()) continue;
 
-                if (resize_buffer) {
-                    buffer_size = (GLsizei)((vertex_batches[index].size() + 3) / 4);
-                    glBufferData(GL_ARRAY_BUFFER, 4 * buffer_size * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
-                }
-                glBufferSubData(GL_ARRAY_BUFFER, 0, vertex_batches[index].size() * sizeof(Vertex), vertex_batches[index].data());
+        GLuint shader_ID = static_cast<GLuint>((id >> 32) & 0xFFFF);
+        GLuint tex_ID = static_cast<GLuint>(id & 0xFFFFFFFF);
 
-                // Upload index data
-                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-
-                if (resize_buffer) {
-                    glBufferData(GL_ELEMENT_ARRAY_BUFFER, 6 * buffer_size * sizeof(GLuint), nullptr, GL_DYNAMIC_DRAW);
-                }
-                glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, indices[index].size() * sizeof(GLuint), indices[index].data());
-
-                // Draw the batched data
-                glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices[index].size()), GL_UNSIGNED_INT, 0);
-            }
+        // Only switch shader or texture if theyr actually different
+        if (shader_ID != current_shader) {
+            current_shader = shader_ID;
+            shaders[shader_ID].use();
+            shaders[shader_ID].setInt(uniforms[shader_ID].first, 0);
+            shaders[shader_ID].setFloat(uniforms[shader_ID].second, aspect_ratio);
         }
+
+        if (tex_ID != current_tex) {
+            current_tex = tex_ID;
+            textures[tex_ID].bind(0);
+        }
+
+        glBindBuffer(GL_ARRAY_BUFFER, VBO);
+
+        // Only resize if we must as buffer resizing is slow
+        bool resize_buffer = (vertices.size() + 3) > buffer_size * 4;
+
+        if (resize_buffer) {
+            buffer_size = static_cast<GLsizei>((vertices.size() + 3) / 4);
+            glBufferData(GL_ARRAY_BUFFER, 4 * buffer_size * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
+        }
+        
+        // Set the actual vertex data for the shader
+        glBufferSubData(GL_ARRAY_BUFFER, 0, vertices.size() * sizeof(Vertex), vertices.data());
+
+        // Now the index buffer
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+        if (resize_buffer) {
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, 6 * buffer_size * sizeof(GLuint), nullptr, GL_DYNAMIC_DRAW);
+        }
+
+        // And set it
+        glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, batch_indices.size() * sizeof(GLuint), batch_indices.data());
+
+        // DRAW
+        glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(batch_indices.size()), GL_UNSIGNED_INT, 0);
     }
 }

@@ -1,0 +1,9 @@
+Copyright (c) 2026-2027 BARchitect2025. All Rights Reserved
+
+All original non-code assets in this repository-including, but not limited to,
+images, textures, audio files, music, and narrative text
+(collectively, the "Assets")-are the exclusive property of BARchitect2025.
+
+You may not copy, modify, distribute, publicly display, or create derivative
+works from these Assets without prior written permission from the copyright holder,
+except as strictly necessary to compile and run the unmodified Software for personal, non-commercial use.

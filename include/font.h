@@ -32,6 +32,7 @@ public:
     Font& operator=(Font&&) noexcept = default;
 
     void drawText(
+        GLubyte layer,
         GLuint shader_ID,
         const std::string &text,
         const glm::vec2 &pos,
@@ -43,25 +44,6 @@ public:
         Renderer &renderer,
         const Camera &cam = {glm::vec2(0.0f, 0.0f)}
     ) const;
-
-    struct FontData {
-        struct CharacterData {
-            GLuint id = 0;
-            GLuint x = 0, y = 0, width = 0, height = 0;
-            GLint xoffset = 0, yoffset = 0, xadvance = 0;
-        };
-
-        struct Common {
-            GLuint lineHeight = 0;
-            GLuint base = 0;
-            GLuint scaleW = 0;
-            GLuint scaleH = 0;
-        };
-
-        Common common;
-        std::vector<std::string> pages;
-        std::vector<CharacterData> chars;
-    };
 
     struct Character {
         GLfloat u = 0.0f, v = 0.0f, tex_w = 0.0f, tex_h = 0.0f;

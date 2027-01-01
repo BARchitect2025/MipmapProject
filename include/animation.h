@@ -36,6 +36,7 @@ struct Animator {
     void update(double now);
 
     void draw(
+        GLubyte layer,
         glm::vec2 pos,
         glm::vec2 extent,
         bool inverted,

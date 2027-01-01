@@ -8,6 +8,8 @@
 #include <fstream>
 #include <unordered_map>
 
+#include "resource.h"
+
 Shader::Shader(const std::string &vs_path, const std::string &fs_path) {
     std::string vs_code;
     std::string fs_code;
@@ -19,8 +21,8 @@ Shader::Shader(const std::string &vs_path, const std::string &fs_path) {
 
     // Shader file reading
     try {
-        vs_file.open(vs_path);
-        fs_file.open(fs_path);
+        vs_file.open(get_resource_path(vs_path).c_str());
+        fs_file.open(get_resource_path(fs_path).c_str());
 
         std::stringstream vShaderStream, fShaderStream;
 

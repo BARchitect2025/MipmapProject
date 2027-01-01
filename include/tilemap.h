@@ -18,6 +18,8 @@ struct TileMap {
         GLfloat w, h;
     };
 
+    GLubyte layer;
+
     GLuint tex_ID, shader_ID;
     std::vector<Tile> tiles;
 

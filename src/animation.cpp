@@ -4,6 +4,7 @@
 
 #include "animation.h"
 #include "renderer.h"
+#include "resource.h"
 
 namespace {
     struct RawFrame {
@@ -32,7 +33,7 @@ Animator::Animator(const std::string &animation_file, GLuint tex_ID) {
     AnimationData data {};
 
     std::string buffer;
-    auto ec = glz::read_file_json(data, animation_file, buffer);
+    auto ec = glz::read_file_json(data, get_resource_path(animation_file).c_str(), buffer);
     if (ec) {
         SDL_Log("Failed to load animation JSON: %s", glz::format_error(ec, buffer).c_str());
         return;
@@ -77,6 +78,7 @@ void Animator::update(double now) {
 }
 
 void Animator::draw(
+    GLubyte layer,
     glm::vec2 pos,
     glm::vec2 extent,
     bool inverted,
@@ -88,6 +90,8 @@ void Animator::draw(
     
     Rect rect;
 
+    rect.layer = layer;
+    
     rect.x = pos.x;
     rect.y = pos.y;
     rect.w = extent.x;

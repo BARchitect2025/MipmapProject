@@ -13,6 +13,7 @@ add_executable(${PROJECT_NAME}
     pickups.cpp
     engine.cpp
     audio.cpp
+    resource.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE
@@ -33,3 +34,14 @@ if(DEFINED APP_RPATH)
         INSTALL_RPATH "${APP_RPATH}"
     )
 endif()
+
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/LICENSE"
+        "${CMAKE_SOURCE_DIR}/ASSETS_LICENSE.txt"
+        "${CMAKE_SOURCE_DIR}/THIRD_PARTY_LICENSES.txt"
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/resources"
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/resources"
+)

@@ -4,6 +4,28 @@
 
 #include "font.h"
 #include "renderer.h"
+#include "resource.h"
+
+namespace {
+    struct FontData {
+        struct CharacterData {
+            GLuint id = 0;
+            GLuint x = 0, y = 0, width = 0, height = 0;
+            GLint xoffset = 0, yoffset = 0, xadvance = 0;
+        };
+
+        struct Common {
+            GLuint lineHeight = 0;
+            GLuint base = 0;
+            GLuint scaleW = 0;
+            GLuint scaleH = 0;
+        };
+
+        Common common;
+        std::vector<std::string> pages;
+        std::vector<CharacterData> chars;
+    };
+}
 
 // Loads font from a BMFont font descriptor json and png
 void Font::loadFont(const std::string &font_name, GLuint tex_ID) {
@@ -16,7 +38,7 @@ void Font::loadFont(const std::string &font_name, GLuint tex_ID) {
     // Make it so glaze does not error when it sees stuff
     // in the json file that I do not have in my struct
     constexpr glz::opts options{.error_on_unknown_keys = false};
-    auto ec = glz::read_file_json<options>(font_data, font_name, buffer);
+    auto ec = glz::read_file_json<options>(font_data, get_resource_path(font_name).c_str(), buffer);
     if (ec) {
         SDL_Log("Could not read font file: %s", glz::format_error(ec, buffer).c_str());
         fail_flag = true;
@@ -60,6 +82,7 @@ void Font::loadFont(const std::string &font_name, GLuint tex_ID) {
 }
 
 void Font::drawText(
+    GLubyte layer,
     GLuint shader_ID,
     const std::string &text,
     const glm::vec2 &pos,
@@ -93,6 +116,8 @@ void Font::drawText(
 
         if (glyph.width > 0.0f && glyph.height > 0.0f) {
             Rect rect {};
+
+            rect.layer = layer;
 
             rect.x = p.x + glyph.xoffset * size;
             rect.y = p.y - (glyph.yoffset + glyph.height) * size;

@@ -7,6 +7,7 @@
 
 #include "pickups.h"
 #include "renderer.h"
+#include "resource.h"
 #include "tilemap.h"
 #include "level.h"
 #include "engine.h"
@@ -43,6 +44,8 @@ namespace {
         std::vector<std::string> required_textures;
         std::unordered_map<std::string, std::string> required_sounds;
 
+        GLubyte pickup_map_layer, tilemap_layer;
+
         std::vector<Box> colliders;
         std::vector<RawPickup> pickups;
         TileMapData tilemap;
@@ -59,7 +62,7 @@ Level loadLevel(const std::string &file_name, Engine &engine, AudioPlayer &audio
         .comments = true
     };
 
-    auto ec = glz::read_file_json<options>(level_data, file_name, buffer);
+    auto ec = glz::read_file_json<options>(level_data, get_resource_path(file_name).c_str(), buffer);
     if (ec) {
         SDL_Log("Failed to load level: %s", glz::format_error(ec, buffer).c_str());
         return {{}, {}};
@@ -81,6 +84,7 @@ Level loadLevel(const std::string &file_name, Engine &engine, AudioPlayer &audio
 
     level.tilemap.tex_ID = level_data.tilemap.tex_ID + num_textures_loaded;
     level.tilemap.shader_ID = level_data.tilemap.shader_ID;
+    level.tilemap.layer = level_data.tilemap_layer;
     
     for (const TileMapData::RawTile raw_tile: level_data.tilemap.tiles) {
         if (raw_tile.tile_ID < level_data.tilemap.tile_descriptors.size()) {
@@ -101,6 +105,9 @@ Level loadLevel(const std::string &file_name, Engine &engine, AudioPlayer &audio
 
     for (const RawPickup &raw_pickup: level_data.pickups) {
         PickupMap::Pickup p;
+
+        p.draw_rect.layer = level_data.pickup_map_layer;
+
         p.draw_rect.x = raw_pickup.x;
         p.draw_rect.y = raw_pickup.y;
         p.draw_rect.w = raw_pickup.w;

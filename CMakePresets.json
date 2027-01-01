@@ -53,6 +53,16 @@
                 "CMAKE_CXX_COMPILER": "clang++",
                 "CMAKE_BUILD_TYPE": "Debug"
             }
+        },
+        {
+            "name": "native-windows-release",
+            "displayName": "Native Windows Release",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_C_COMPILER": "clang",
+                "CMAKE_CXX_COMPILER": "clang++",
+                "CMAKE_BUILD_TYPE": "Release"
+            }
         }
     ],
     "buildPresets": [
@@ -71,6 +81,14 @@
         {
             "name": "windows-release",
             "configurePreset": "windows-release"
+        },
+        {
+            "name": "native-windows-debug",
+            "configurePreset": "native-windows-debug"
+        },
+        {
+            "name": "native-windows-release",
+            "configurePreset": "native-windows-release"
         }
     ]
 }

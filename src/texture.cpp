@@ -1,10 +1,12 @@
-#include "texture.h"
 #include "SDL3/SDL_log.h"
 #include "SDL3/SDL_surface.h"
 
+#include "texture.h"
+#include "resource.h"
+
 Texture::Texture(const std::string &path) {
     // Load bmp texture
-    SDL_Surface* loadedSurface = SDL_LoadPNG(path.c_str());
+    SDL_Surface* loadedSurface = SDL_LoadPNG(get_resource_path(path).c_str());
     if (!loadedSurface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
         ID = 0;
