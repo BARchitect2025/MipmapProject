@@ -1,6 +1,9 @@
 # Peppermint
 This is a simple 2d platformer programmed for the hackclub Mipmap event. It was made with SDL3, GLM, OpenGL, and Glaze for JSON loading.
 
+## Running
+Download the release corresponding to your operating system from the [Releases](https://github.com/barchitect2025/mipmapproject/releases). Then extract the downloaded zip or tarball and double click the executable, mipper or mipper.exe on windows.
+
 ## Compiling
 
 ### Prerequisites
