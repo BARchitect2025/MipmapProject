@@ -24,6 +24,12 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     thirdparty
 )
 
+if(MINGW)
+    set_target_properties(${PROJECT_NAME} PROPERTIES
+        WIN32_EXECUTABLE $<CONFIG:Release>
+    )
+endif()
+
 if(UNIX)
     set(APP_RPATH "$ORIGIN")
 endif()
