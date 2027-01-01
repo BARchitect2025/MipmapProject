@@ -38,7 +38,7 @@ void Font::loadFont(const std::string &font_name, GLuint tex_ID) {
     // Make it so glaze does not error when it sees stuff
     // in the json file that I do not have in my struct
     constexpr glz::opts options{.error_on_unknown_keys = false};
-    auto ec = glz::read_file_json<options>(font_data, get_resource_path(font_name).c_str(), buffer);
+    auto ec = glz::read_file_json<options>(font_data, get_resource_path(font_name).string().c_str(), buffer);
     if (ec) {
         SDL_Log("Could not read font file: %s", glz::format_error(ec, buffer).c_str());
         fail_flag = true;

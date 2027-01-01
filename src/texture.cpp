@@ -6,7 +6,7 @@
 
 Texture::Texture(const std::string &path) {
     // Load bmp texture
-    SDL_Surface* loadedSurface = SDL_LoadPNG(get_resource_path(path).c_str());
+    SDL_Surface* loadedSurface = SDL_LoadPNG(get_resource_path(path).string().c_str());
     if (!loadedSurface) {
         SDL_Log("Failed to load image: %s", SDL_GetError());
         ID = 0;

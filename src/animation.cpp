@@ -33,7 +33,7 @@ Animator::Animator(const std::string &animation_file, GLuint tex_ID) {
     AnimationData data {};
 
     std::string buffer;
-    auto ec = glz::read_file_json(data, get_resource_path(animation_file).c_str(), buffer);
+    auto ec = glz::read_file_json(data, get_resource_path(animation_file).string().c_str(), buffer);
     if (ec) {
         SDL_Log("Failed to load animation JSON: %s", glz::format_error(ec, buffer).c_str());
         return;

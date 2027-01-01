@@ -62,7 +62,7 @@ Level loadLevel(const std::string &file_name, Engine &engine, AudioPlayer &audio
         .comments = true
     };
 
-    auto ec = glz::read_file_json<options>(level_data, get_resource_path(file_name).c_str(), buffer);
+    auto ec = glz::read_file_json<options>(level_data, get_resource_path(file_name).string().c_str(), buffer);
     if (ec) {
         SDL_Log("Failed to load level: %s", glz::format_error(ec, buffer).c_str());
         return {{}, {}};
